@@ -1,0 +1,76 @@
+/* Dibujo Técnico, 3er año: cortes, roscas y perspectivas */
+.d3-svg {
+  width: 100%;
+  max-width: 640px;
+  display: block;
+  margin: 12px auto;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.d3-svg .hl {
+  stroke: #1f2937;
+  stroke-width: 0.5;
+}
+.d3-svg .ln.hid {
+  stroke-width: 0.8;
+  stroke-dasharray: 5 3;
+}
+.d3-svg .plano .thick {
+  stroke: #1f2937;
+  stroke-width: 2.4;
+}
+.d3-svg .plano .arrow {
+  stroke: #1f2937;
+  stroke-width: 0.8;
+}
+.d3-svg .arrowhead {
+  fill: #1f2937;
+}
+.d3-svg .lbl {
+  fill: #1f2937;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: 'Arial Narrow', Arial, sans-serif;
+}
+.d3-svg .ln.mark {
+  stroke: #e11d48;
+  stroke-width: 3;
+}
+.d3-persp {
+  background: #0c1220;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+  max-width: 460px;
+  margin: 12px auto;
+}
+.d3-six {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  max-width: 520px;
+  margin: 12px auto;
+}
+.d3-six button,
+.d3-six span {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-height: 64px;
+  padding: 6px;
+  font-size: 13px;
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+.d3-six button {
+  background: var(--panel, #111827);
+  color: inherit;
+  cursor: pointer;
+}
+.d3-six button.on {
+  border-color: #36c2ff;
+  background: rgba(54, 194, 255, 0.18);
+}
+.d3-six button.alz {
+  border-color: #f59e0b;
+}

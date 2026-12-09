@@ -81,6 +81,10 @@ export const YEARS: Year[] = [
       { n: 3, subject: 'electricidad', ready: true, desc: 'Automatización con LOGO!: simulador, guía de ejercicios, teoría y juegos.' },
       { n: 4, subject: 'torno', ready: true, desc: 'Torno paralelo en 3D, accesorios y herramientas, teoría del apunte, guía de cálculos y juegos.' },
     ],
+    materias: [
+      { n: 1, subject: 'dibujo', ready: true, desc: 'Las seis vistas, cortes y rayados, roscas, acotación, perspectivas isométrica y caballera, y detalles.' },
+      { n: 2, subject: 'tecnologia', ready: true, desc: 'El hombre y el ambiente, análisis de objetos, creatividad, dibujo 3D y prototipado, y el proyecto tecnológico.' },
+    ],
   },
 ]
 

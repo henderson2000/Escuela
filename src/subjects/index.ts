@@ -116,6 +116,23 @@ SUBJECT_NAV['2/tecnologia'] = [
   { to: '/juegos', label: 'Juegos' },
 ]
 
+// materias de 3er año
+SUBJECT_NAV['3/dibujo'] = [
+  { to: '', label: 'Inicio de la materia', end: true },
+  { to: '/teoria', label: 'Teoría' },
+  { to: '/representacion', label: 'Cortes, roscas y perspectivas' },
+  { to: '/ejercicios', label: 'Guía' },
+  { to: '/juegos', label: 'Juegos' },
+]
+
+SUBJECT_NAV['3/tecnologia'] = [
+  { to: '', label: 'Inicio de la materia', end: true },
+  { to: '/teoria', label: 'Teoría' },
+  { to: '/analisis', label: 'Análisis de objetos' },
+  { to: '/ejercicios', label: 'Guía' },
+  { to: '/juegos', label: 'Juegos' },
+]
+
 // 2do año
 SUBJECT_NAV['2/electronica'] = [
   { to: '', label: 'Inicio del taller', end: true },
@@ -162,6 +179,8 @@ const LOADERS: Record<string, () => Promise<{ default: Omit<SubjectEntry, 'nav'>
   '2/soldadura': () => import('./soldadura-2'),
   '2/dibujo': () => import('./dibujo-2'),
   '2/tecnologia': () => import('./tecnologia-2'),
+  '3/dibujo': () => import('./dibujo-3'),
+  '3/tecnologia': () => import('./tecnologia-3'),
   '3/electronica': () => import('./electronica'),
   '3/electricidad': () => import('./electricidad'),
   '3/computacion': () => import('./computacion'),
