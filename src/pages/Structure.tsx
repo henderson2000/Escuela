@@ -1,6 +1,6 @@
 import { Suspense, use, useEffect, useRef } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useParams } from 'react-router-dom'
-import { SUBJECTS, YEARS, getRotation, getYear } from '../data/curriculum'
+import { SUBJECTS, YEARS, getRotation, getYear, isMateria, type Rotation } from '../data/curriculum'
 import { BaseContext } from '../lib/nav'
 import { YearCard } from './YearCard'
 import { SubjectContext } from '../lib/subject'
@@ -59,7 +59,42 @@ export function YearsHome() {
   )
 }
 
-/* ------------------------------------------------------------------ año: las 4 rotaciones */
+/* ------------------------------------------------------------------ año: las 4 rotaciones y las materias */
+
+function RotationCard({ yearId, r }: { yearId: string; r: Rotation }) {
+  const s = r.subject ? SUBJECTS[r.subject] : null
+  const content = s ? (
+    <>
+      <span className="rotation-icon">{s.icon}</span>
+      <strong>{s.name}</strong>
+      <span className="rotation-desc">{r.ready ? r.desc : 'Contenido en preparación.'}</span>
+      <span className={`pill ${r.ready ? 'ok' : ''}`}>{r.ready ? 'Disponible' : 'Próximamente'}</span>
+    </>
+  ) : (
+    <>
+      <span className="rotation-icon muted">＋</span>
+      <strong>Sin taller asignado</strong>
+      <span className="rotation-desc">Todavía no hay contenido para esta rotación.</span>
+      <span className="pill">Próximamente</span>
+    </>
+  )
+  return s ? (
+    <Link
+      to={`/${yearId}/${s.id}`}
+      className={`rotation-card ${r.ready ? '' : 'soon'}`}
+      // el taller empieza a descargarse apenas se apunta a la tarjeta
+      onPointerEnter={() => prefetchSubject(yearId, s.id)}
+      onFocus={() => prefetchSubject(yearId, s.id)}
+      onTouchStart={() => prefetchSubject(yearId, s.id)}
+    >
+      {content}
+    </Link>
+  ) : (
+    <div className="rotation-card soon" aria-disabled>
+      {content}
+    </div>
+  )
+}
 
 export function YearPage() {
   const { anio } = useParams()
@@ -73,46 +108,20 @@ export function YearPage() {
       <h1>{year.name}</h1>
       <p className="lead">Elegí el taller.</p>
       <div className="rotation-grid">
-        {year.rotations.map((r) => {
-          const s = r.subject ? SUBJECTS[r.subject] : null
-          const content = (
-            <>
-              {s ? (
-                <>
-                  <span className="rotation-icon">{s.icon}</span>
-                  <strong>{s.name}</strong>
-                  <span className="rotation-desc">{r.ready ? r.desc : 'Contenido en preparación.'}</span>
-                  <span className={`pill ${r.ready ? 'ok' : ''}`}>{r.ready ? 'Disponible' : 'Próximamente'}</span>
-                </>
-              ) : (
-                <>
-                  <span className="rotation-icon muted">＋</span>
-                  <strong>Sin taller asignado</strong>
-                  <span className="rotation-desc">Todavía no hay contenido para esta rotación.</span>
-                  <span className="pill">Próximamente</span>
-                </>
-              )}
-            </>
-          )
-          return s ? (
-            <Link
-              key={r.n}
-              to={`/${year.id}/${s.id}`}
-              className={`rotation-card ${r.ready ? '' : 'soon'}`}
-              // el taller empieza a descargarse apenas se apunta a la tarjeta
-              onPointerEnter={() => prefetchSubject(year.id, s.id)}
-              onFocus={() => prefetchSubject(year.id, s.id)}
-              onTouchStart={() => prefetchSubject(year.id, s.id)}
-            >
-              {content}
-            </Link>
-          ) : (
-            <div key={r.n} className="rotation-card soon" aria-disabled>
-              {content}
-            </div>
-          )
-        })}
+        {year.rotations.map((r) => (
+          <RotationCard key={r.n} yearId={year.id} r={r} />
+        ))}
       </div>
+      {year.materias && year.materias.length > 0 && (
+        <>
+          <h2 className="year-section-title">Materias del año</h2>
+          <div className="rotation-grid materias-grid">
+            {year.materias.map((r) => (
+              <RotationCard key={r.n} yearId={year.id} r={r} />
+            ))}
+          </div>
+        </>
+      )}
     </div>
   )
 }
@@ -124,7 +133,7 @@ function ComingSoon({ yearId, subjectId }: { yearId: string; subjectId: string }
   return (
     <div className="page narrow">
       <Link to={`/${yearId}`} className="back">
-        ← Talleres
+        ← {isMateria(yearId, subjectId) ? 'Volver al año' : 'Talleres'}
       </Link>
       <div className="card coming-soon">
         <span className="rotation-icon">{s.icon}</span>

@@ -1,0 +1,159 @@
+/* Educación Tecnológica, 1er año */
+.t1-svg {
+  width: 100%;
+  max-width: 520px;
+  display: block;
+  margin: 10px auto;
+  border-radius: 10px;
+  background: #0c1220;
+  border: 1px solid var(--line);
+}
+.t1-svg .piece {
+  fill: #64748b;
+}
+.t1-svg .piece.bad {
+  fill: #f87171;
+}
+.t1-svg .blade {
+  fill: #cbd5e1;
+  stroke: #94a3b8;
+}
+.t1-svg .furnace {
+  fill: #334155;
+  stroke: #94a3b8;
+  stroke-width: 2;
+}
+.t1-svg .hot {
+  stroke: #f97316;
+  stroke-width: 26;
+  opacity: 0.55;
+}
+.t1-svg .lbl {
+  fill: #e2e8f0;
+  font-size: 11px;
+}
+.t1-svg .lbl.in {
+  fill: #93c5fd;
+}
+.t1-svg .lbl.out {
+  fill: #fbbf24;
+}
+.t1-svg .arrow {
+  fill: none;
+  stroke: #fbbf24;
+  stroke-width: 1.5;
+}
+.t1-rpm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+.t1-rpm span {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.t1-rpm span.on {
+  border-color: var(--ok);
+  color: var(--ok);
+  font-weight: 700;
+}
+.t1-rpm span.over {
+  opacity: 0.4;
+  text-decoration: line-through;
+}
+.t1-carbon {
+  position: relative;
+  display: flex;
+  height: 34px;
+  border-radius: 8px;
+  overflow: hidden;
+  margin: 10px 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.t1-carbon span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.t1-carbon .fe {
+  background: #94a3b8;
+}
+.t1-carbon .ac {
+  background: #2563eb;
+}
+.t1-carbon .fu {
+  background: #7c3aed;
+}
+.t1-carbon i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1px;
+  background: #fbbf24;
+  box-shadow: 0 0 6px #fbbf24;
+}
+.readouts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 10px 0;
+}
+
+/* ---- calibre ---- */
+.t1-cal-wrap {
+  overflow-x: auto;
+  margin: 14px 0;
+}
+.t1-cal {
+  display: block;
+  min-width: 640px;
+  width: 100%;
+}
+.t1-cal .ruler {
+  fill: #d6dbe1;
+}
+.t1-cal .slider {
+  fill: #aeb7c2;
+  stroke: #64748b;
+}
+.t1-cal .tick {
+  stroke: #111827;
+  stroke-width: 1.2;
+}
+.t1-cal .tick.zero {
+  stroke-width: 2.2;
+}
+.t1-cal .tick.hit {
+  stroke: #dc2626;
+  stroke-width: 2.6;
+}
+.t1-cal .tick.whole {
+  stroke: #2563eb;
+  stroke-width: 2.6;
+}
+.t1-cal .num {
+  fill: #111827;
+  font-size: 12px;
+  font-weight: 700;
+}
+.t1-cal .num.small {
+  font-size: 10px;
+}
+.t1-cal .unit {
+  fill: #334155;
+  font-size: 10px;
+}
+.t1-cal .hint-arrow {
+  stroke: #60a5fa;
+  stroke-width: 2;
+}
+.t1-cal .hint-t {
+  fill: #60a5fa;
+  font-size: 11px;
+  font-weight: 700;
+}

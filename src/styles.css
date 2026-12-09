@@ -2409,3 +2409,12 @@ table.lt-ref svg {
   font: 800 13px/1 system-ui;
   box-shadow: 0 1px 4px #0008;
 }
+
+/* materias de todo el año (Dibujo Técnico, Educación Tecnológica), debajo de las rotaciones */
+.year-section-title {
+  margin: 34px 0 0;
+  font-size: 1.25rem;
+}
+.materias-grid .rotation-card {
+  border-style: dashed;
+}

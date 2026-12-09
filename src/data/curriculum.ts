@@ -1,4 +1,4 @@
-// Estructura de la plataforma: año → rotación (taller) → contenido.
+// Estructura de la plataforma: año → rotación (taller) → contenido. Además, cada año tiene materias de todo el año.
 // Para habilitar el contenido de un taller en un año, se pone `ready: true` en esa rotación
 // y se le arman sus páginas (ver SubjectLayout en src/pages/Structure.tsx).
 
@@ -23,6 +23,8 @@ export interface Year {
   short: string
   name: string
   rotations: Rotation[]
+  /** materias de todo el año (no rotan): Dibujo Técnico, Educación Tecnológica */
+  materias?: Rotation[]
 }
 
 export const SUBJECTS: Record<string, Subject> = {
@@ -33,6 +35,8 @@ export const SUBJECTS: Record<string, Subject> = {
   hojalateria: { id: 'hojalateria', name: 'Hojalatería', icon: '🔨' },
   ajuste: { id: 'ajuste', name: 'Ajuste', icon: '🔧' },
   soldadura: { id: 'soldadura', name: 'Soldadura', icon: '🔥' },
+  dibujo: { id: 'dibujo', name: 'Dibujo Técnico', icon: '📐' },
+  tecnologia: { id: 'tecnologia', name: 'Educación Tecnológica', icon: '🧰' },
 }
 
 
@@ -46,6 +50,10 @@ export const YEARS: Year[] = [
       { n: 2, subject: 'computacion', ready: true, desc: 'La computadora por dentro, sistema binario, redes y programación con bloques.' },
       { n: 3, subject: 'hojalateria', ready: true, desc: 'Chapas, herramientas y los proyectos del taller (caja, tapa y budinera) plegándose en 3D.' },
       { n: 4, subject: 'ajuste', ready: true, desc: 'Limado: la lima y sus tipos, la técnica correcta y el martillo de peña paso a paso.' },
+    ],
+    materias: [
+      { n: 1, subject: 'dibujo', ready: true, desc: 'Letra técnica, normas, instrumentos, geometría aplicada y croquizado. Las láminas 1 a 6 paso a paso.' },
+      { n: 2, subject: 'tecnologia', ready: true, desc: 'Banco del ajustador, trazado, taladrado, aserrado, medición (mm y pulgadas, calibre) y materiales.' },
     ],
   },
   {
@@ -75,5 +83,10 @@ export const YEARS: Year[] = [
 export const getYear = (id?: string) => YEARS.find((y) => y.id === id)
 
 /** La rotación de un taller en un año (undefined si ese año no tiene ese taller). */
-export const getRotation = (yearId?: string, subjectId?: string) =>
-  getYear(yearId)?.rotations.find((r) => r.subject === subjectId)
+export const getRotation = (yearId?: string, subjectId?: string) => {
+  const y = getYear(yearId)
+  return y?.rotations.find((r) => r.subject === subjectId) ?? y?.materias?.find((r) => r.subject === subjectId)
+}
+
+/** ¿Es una materia del año (y no un taller de rotación)? */
+export const isMateria = (yearId?: string, subjectId?: string) => !!getYear(yearId)?.materias?.some((r) => r.subject === subjectId)
