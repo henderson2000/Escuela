@@ -1,5 +1,5 @@
 // Simulador de calibre con nonio de 1/10, 1/20 y 1/50 (Educación Tecnológica, 1er año).
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Field, Readout, Segmented, Slider, Toggle } from '../../components/ui'
 import './t1.css'
 
@@ -10,61 +10,155 @@ const decimals = (n: Nonio) => (n === 10 ? 1 : 2)
 /** el valor se redondea a la apreciación para que siempre haya una raya que coincida */
 const snap = (v: number, n: Nonio) => Math.round(v * n) / n
 
-export function CalibreSvg({ value, n, help }: { value: number; n: Nonio; help: boolean }) {
-  const k = n === 50 ? 13 : 16 // px por mm
-  const step = (n - 1) / n // separación de las rayas del nonio, en mm
+/** longitud del nonio: 1/10 y 1/20 con constante de extensión k = 2 (19 y 39 mm); 1/50 con k = 1 (49 mm) */
+export const extension = (n: Nonio) => (n === 50 ? 1 : 2)
+
+/**
+ * Calibre completo, dibujado como el instrumento real: regla con mordazas fijas, corredera con nonio,
+ * tornillo de freno, ruedita, mordazas móviles y varilla de profundidad. Escala: 10 px por mm.
+ * Si recibe onChange, la corredera se puede arrastrar y mover con las flechas del teclado.
+ */
+export function CalibreSvg({ value, n, help, onChange }: { value: number; n: Nonio; help: boolean; onChange?: (v: number) => void }) {
+  const k = 10
+  const K = extension(n)
+  const step = K - 1 / n // separación de las rayas del nonio, en mm
   const whole = Math.floor(value + 1e-9)
   const idx = Math.round((value - whole) * n) // raya del nonio que coincide
-  const from = Math.max(0, whole - 6)
-  const to = from + Math.ceil((n - 1) + 14)
-  const X = (mm: number) => 20 + (mm - from) * k
-  const W = X(to) + 20
-  const z = X(value) // cero del nonio
+  const hitMm = whole + idx * K // raya de la regla que coincide con ella
+  const X0 = 230 // cero de la regla
+  const X = (mm: number) => X0 + mm * k
+  const FJ = X0 - 90 // cara de medición de la mordaza fija
+  const MJ = FJ + value * k // cara de la mordaza móvil
+  const VZ = X0 + value * k // cero del nonio
+  const UL = FJ - 70 // cara de las mordazas de interiores
+  const UR = UL + value * k
+  const span = n * step * k
+  const SL = MJ + 12
+  const bodyW = Math.max(560, span + 150)
+  const BE = X(150) + 30 // fin de la regla
+  const d = decimals(n)
+  const drag = useRef<{ x: number; v: number } | null>(null)
+  const svgRef = useRef<SVGSVGElement>(null)
+  const toSvgX = (clientX: number) => {
+    const m = svgRef.current?.getScreenCTM()
+    return m ? (clientX - m.e) / m.a : clientX
+  }
+  const set = (v: number) => onChange?.(Math.min(140, Math.max(0, Math.round(v * n) / n)))
+  const interactive = !!onChange
   return (
-    <svg viewBox={`0 0 ${W} 150`} className="t1-cal" role="img" aria-label={`Calibre marcando ${fmt(value, decimals(n))} mm`}>
+    <svg
+      ref={svgRef}
+      viewBox="0 0 1840 900"
+      className={`t1-cal ${interactive ? 'live' : ''}`}
+      role={interactive ? 'slider' : 'img'}
+      aria-label={`Calibre marcando ${fmt(value, d)} mm`}
+      aria-valuenow={interactive ? value : undefined}
+      tabIndex={interactive ? 0 : undefined}
+      onKeyDown={
+        interactive
+          ? (e) => {
+              const st = e.shiftKey ? 1 : 1 / n
+              if (e.key === 'ArrowRight' || e.key === 'ArrowUp') (e.preventDefault(), set(value + st))
+              if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') (e.preventDefault(), set(value - st))
+            }
+          : undefined
+      }
+      onPointerMove={interactive ? (e) => drag.current && set(drag.current.v + (toSvgX(e.clientX) - drag.current.x) / k) : undefined}
+      onPointerUp={() => (drag.current = null)}
+      onPointerLeave={() => (drag.current = null)}
+    >
+      {/* varilla de profundidad (sale por el extremo de la regla) */}
+      <rect x={BE - 40} y={290} width={value * k + 40} height={22} className="metal" />
       {/* regla fija */}
-      <rect x={0} y={20} width={W} height={52} className="ruler" />
-      {Array.from({ length: to - from + 1 }, (_, i) => {
-        const mm = from + i
-        const h = mm % 10 === 0 ? 24 : mm % 5 === 0 ? 18 : 12
+      <rect x={0} y={225} width={BE} height={153} className="beam" />
+      <rect x={4} y={240} width={BE - 8} height={122} className="scale" />
+      <text x={X0 - 110} y={300} className="brand" textAnchor="middle">
+        cm
+      </text>
+      <text x={X0 - 110} y={326} className="brand" textAnchor="middle">
+        nonio 1/{n}
+      </text>
+      {Array.from({ length: 151 }, (_, mm) => {
+        const h = mm % 10 === 0 ? 80 : mm % 5 === 0 ? 62 : 38
+        const cls = help && mm === hitMm ? 'hit' : help && mm === whole ? 'whole' : ''
         return (
           <g key={mm}>
-            <line x1={X(mm)} x2={X(mm)} y1={72} y2={72 - h} className={`tick ${help && mm === whole + idx ? 'hit' : ''} ${help && mm === whole ? 'whole' : ''}`} />
+            <line x1={X(mm)} x2={X(mm)} y1={362} y2={362 - h} className={`tick ${cls}`} />
             {mm % 10 === 0 && (
-              <text x={X(mm)} y={40} className="num" textAnchor="middle">
+              <text x={X(mm) + 2} y={290} className="num">
                 {mm / 10}
               </text>
             )}
           </g>
         )
       })}
-      <text x={6} y={34} className="unit">cm</text>
-      {/* nonio (corredera) */}
-      <rect x={z - 14} y={72} width={(n - 1) * k + 28} height={56} className="slider" />
-      {Array.from({ length: n + 1 }, (_, i) => {
-        const x = z + i * step * k
-        const long = n === 10 ? true : i % 5 === 0
-        return (
-          <g key={i}>
-            <line x1={x} x2={x} y1={72} y2={72 + (long ? 20 : 12)} className={`tick nonio ${help && i === idx ? 'hit' : ''} ${i === 0 ? 'zero' : ''}`} />
-            {(n === 10 || i % (n === 20 ? 5 : 10) === 0) && (
-              <text x={x} y={110} className="num small" textAnchor="middle">
-                {n === 10 ? i : n === 20 ? (i / 2).toString() : i / 5}
-              </text>
-            )}
-          </g>
-        )
-      })}
-      <text x={z + (n - 1) * k - 2} y={124} className="unit" textAnchor="end">
-        1/{n} mm
-      </text>
-      {help && (
-        <>
-          <path d={`M${X(whole)} 6 L${X(whole)} 18`} className="hint-arrow" />
-          <text x={X(whole)} y={12} className="hint-t" textAnchor="end" dx={-4}>
-            {whole} mm
+      {/* mordazas fijas */}
+      <path d={`M${UL},225 V12 C${UL + 45},30 ${UL + 65},70 ${UL + 65},130 V225 Z`} className="jaw" />
+      <path d={`M0,378 H${FJ - 10} V452 H${FJ} V796 H${FJ - 8} Q${FJ - 52},796 ${FJ - 64},760 L0,400 Z`} className="jaw light" />
+      <rect x={FJ - 52} y={695} width={52} height={98} className="insert" />
+      {/* corredera */}
+      <g
+        className={interactive ? 'grab' : ''}
+        onPointerDown={
+          interactive
+            ? (e) => {
+                ;(e.currentTarget.ownerSVGElement as SVGSVGElement).setPointerCapture?.(e.pointerId)
+                drag.current = { x: toSvgX(e.clientX), v: value }
+              }
+            : undefined
+        }
+      >
+        <path d={`M${UR},225 V12 C${UR - 45},30 ${UR - 65},70 ${UR - 65},130 V225 Z`} className="jaw" />
+        <rect x={UR - 65} y={170} width={SL - UR + 65} height={55} className="jaw" />
+        <circle cx={SL + bodyW - 75} cy={440} r={62} className="wheel" />
+        <circle cx={SL + bodyW - 75} cy={440} r={50} className="wheel in" />
+        <rect x={SL} y={170} width={bodyW} height={80} className="body" />
+        <rect x={SL} y={170} width={bodyW} height={9} className="rim" />
+        <rect x={SL + bodyW / 2 - 12} y={150} width={24} height={20} className="metal" />
+        <rect x={SL + bodyW / 2 - 32} y={124} width={64} height={30} rx={8} className="metal knob" />
+        <path d={`M${MJ + 12},425 H${MJ + 142} L${MJ + 64},760 Q${MJ + 52},796 ${MJ + 8},796 H${MJ} V452 H${MJ + 12} Z`} className="jaw light" />
+        <rect x={MJ} y={695} width={52} height={98} className="insert" />
+        <rect x={MJ + 12} y={416} width={130} height={36} className="shade" />
+        <rect x={SL - 6} y={350} width={bodyW + 6} height={68} className="body" />
+        <rect x={SL - 6} y={416} width={bodyW + 6} height={9} className="rim" />
+        {Array.from({ length: n + 1 }, (_, i) => {
+          const x = VZ + i * step * k
+          const long = n === 10 || i % 5 === 0 || (n === 20 && i % 2 === 0)
+          const lab = n === 10 ? i : n === 20 ? (i % 2 === 0 ? i / 2 : null) : i % 5 === 0 ? i / 5 : null
+          return (
+            <g key={i}>
+              <line x1={x} x2={x} y1={352} y2={352 + (long ? 30 : 18)} className={`tick nonio ${help && i === idx ? 'hit' : ''} ${i === 0 ? 'zero' : ''}`} />
+              {lab !== null && (
+                <text x={x + 2} y={410} className="num small">
+                  {lab}
+                </text>
+              )}
+            </g>
+          )
+        })}
+        {interactive && (
+          <text x={SL + bodyW / 2} y={222} className="drag-t" textAnchor="middle">
+            arrastrá la corredera o usá las flechas ← →
           </text>
-        </>
+        )}
+      </g>
+      {/* cota de la medida */}
+      {help && (
+        <g className="dim">
+          <line x1={FJ} x2={FJ} y1={805} y2={885} />
+          <line x1={MJ} x2={MJ} y1={805} y2={885} />
+          {value > 3 ? (
+            <>
+              <line x1={FJ} x2={MJ} y1={852} y2={852} />
+              <path d={`M${FJ},852 l40,-11 v22 Z M${MJ},852 l-40,-11 v22 Z`} className="ah" />
+            </>
+          ) : (
+            <path d={`M${FJ},852 l-40,-11 v22 Z M${MJ},852 l40,-11 v22 Z`} className="ah" />
+          )}
+          <text x={MJ + 120} y={830} className="big">
+            {fmt(value, d)}
+          </text>
+        </g>
       )}
     </svg>
   )
@@ -137,11 +231,11 @@ export function CalibrePage() {
         />
       </div>
       <div className="card t1-cal-wrap">
-        <CalibreSvg value={value} n={n} help={mode === 'libre' ? help : checked !== null} />
+        <CalibreSvg value={value} n={n} help={mode === 'libre' ? help : checked !== null} onChange={mode === 'libre' ? setV : undefined} />
       </div>
       {mode === 'libre' ? (
         <div className="card">
-          <Slider label="Abertura" value={v} min={0} max={130} step={1 / n} onChange={setV} format={(x) => `${fmt(snap(x, n), d)} mm`} />
+          <Slider label="Abertura" value={v} min={0} max={140} step={1 / n} onChange={setV} format={(x) => `${fmt(snap(x, n), d)} mm`} />
           <Toggle label="Mostrar la ayuda (mm enteros y raya que coincide)" value={help} onChange={setHelp} />
           <div className="readouts">
             <Readout label="1. mm enteros (antes del cero)" value={`${whole} mm`} />
@@ -150,7 +244,7 @@ export function CalibrePage() {
             <Readout label="Medida" value={`${fmt(value, d)} mm`} />
           </div>
           <p className="hint">
-            Apreciación = 1 mm ÷ {n} divisiones = {apreciacion} mm. El nonio mide {n - 1} mm y está dividido en {n} partes.
+            Apreciación = 1 mm ÷ {n} divisiones = {apreciacion} mm. El nonio mide {n * extension(n) - 1} mm y está dividido en {n} partes: cada raya está a {fmt(extension(n) - 1 / n, 2)} mm.
           </p>
         </div>
       ) : (
