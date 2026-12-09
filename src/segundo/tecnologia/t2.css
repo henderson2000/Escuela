@@ -1,0 +1,173 @@
+/* Educación Tecnológica, 2do año */
+.t2-wrap {
+  overflow-x: auto;
+  margin: 14px 0;
+}
+.t2-micro,
+.t2-gonio {
+  display: block;
+  width: 100%;
+  min-width: 560px;
+}
+.t2-micro .sleeve {
+  fill: #cfd6de;
+}
+.t2-micro .fiel {
+  stroke: #111827;
+  stroke-width: 1.4;
+}
+.t2-micro .thimble {
+  fill: #b5bec9;
+  stroke: #64748b;
+}
+.t2-micro .ratchet {
+  fill: #8a95a3;
+}
+.t2-micro .tick,
+.t2-gonio .tick {
+  stroke: #111827;
+  stroke-width: 1.3;
+}
+.t2-micro .tick.hit,
+.t2-gonio .tick.hit {
+  stroke: #dc2626;
+  stroke-width: 2.6;
+}
+.t2-gonio .tick.whole {
+  stroke: #2563eb;
+  stroke-width: 2.6;
+}
+.t2-gonio .tick.zero {
+  stroke-width: 2.4;
+}
+.t2-micro .num,
+.t2-gonio .num {
+  fill: #111827;
+  font-size: 12px;
+  font-weight: 700;
+}
+.t2-micro .num.small,
+.t2-gonio .num.small {
+  font-size: 10px;
+}
+.t2-gonio .disc {
+  fill: #d6dbe1;
+}
+.t2-gonio .vernier {
+  fill: #aeb7c2;
+  stroke: #64748b;
+}
+.t2-gonio-row {
+  display: grid;
+  grid-template-columns: minmax(160px, 220px) 1fr;
+  gap: 12px;
+  align-items: center;
+}
+@media (max-width: 560px) {
+  .t2-gonio-row {
+    grid-template-columns: 1fr;
+  }
+}
+.t2-dial {
+  width: 100%;
+}
+.t2-dial .limbo {
+  fill: rgba(148, 163, 184, 0.2);
+  stroke: #94a3b8;
+}
+.t2-dial .base {
+  fill: #64748b;
+}
+.t2-dial .regla {
+  stroke: #36c2ff;
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+.t2-dial .arc {
+  fill: none;
+  stroke: #fbbf24;
+  stroke-width: 2;
+}
+.t2-dial .arc.ob {
+  stroke: #4ade80;
+}
+.t2-svg {
+  width: 100%;
+  max-width: 540px;
+  display: block;
+  margin: 10px auto;
+  border-radius: 10px;
+  background: #0c1220;
+  border: 1px solid var(--line);
+}
+.t2-svg .lbl {
+  fill: #e2e8f0;
+  font-size: 11px;
+}
+.t2-svg .zone-ok {
+  fill: rgba(74, 222, 128, 0.25);
+  stroke: #4ade80;
+}
+.t2-svg .axis {
+  stroke: #94a3b8;
+}
+.t2-svg .nom {
+  stroke: #fbbf24;
+  stroke-dasharray: 4 3;
+}
+.t2-svg .meas {
+  stroke: #36c2ff;
+  stroke-width: 3;
+}
+.t2-svg .meas.bad {
+  stroke: #f87171;
+}
+.t2-codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+  margin: 10px 0;
+}
+.t2-codes button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+}
+.t2-codes button.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.t2-codes .tri {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+.t2-flow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 10px 0;
+}
+.t2-flow span {
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+.t2-flow i {
+  color: var(--muted);
+  font-style: normal;
+}
+.readouts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 10px 0;
+}

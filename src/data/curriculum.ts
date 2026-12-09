@@ -66,6 +66,10 @@ export const YEARS: Year[] = [
       { n: 3, subject: 'electricidad', ready: true, desc: 'Instalaciones domiciliarias: protecciones, esquemas, los circuitos del taller en 3D y cálculo de circuitos.' },
       { n: 4, subject: 'soldadura', ready: true, desc: 'Soldadura por arco con electrodo revestido: seguridad, equipo, técnica y un simulador del cordón.' },
     ],
+    materias: [
+      { n: 1, subject: 'dibujo', ready: true, desc: 'Vistas ISO E con un armador de piezas, centrado de vistas, escalas y acotación. Formatos A4 y A3 y el rótulo.' },
+      { n: 2, subject: 'tecnologia', ready: true, desc: 'Micrómetro y goniómetro (simuladores), tolerancias, roscado a mano, plásticos, reciclado y energías renovables.' },
+    ],
   },
   {
     id: '3',
