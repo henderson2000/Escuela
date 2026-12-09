@@ -213,3 +213,30 @@
   font-size: 76px;
   font-family: Arial, sans-serif;
 }
+.t1-cal-wrap {
+  position: relative;
+}
+.t1-lupa {
+  position: sticky;
+  left: 8px;
+  margin: 8px;
+  z-index: 1;
+}
+.t1-lupa-hint {
+  color: #475569;
+  margin: 0 12px 10px;
+}
+.t1-cal .lens .glass {
+  fill: #fff;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35));
+}
+.t1-cal .lens .rim {
+  fill: none;
+  stroke: #1f2937;
+  stroke-width: 10;
+}
+.t1-cal .lens .handle {
+  stroke: #1f2937;
+  stroke-width: 26;
+  stroke-linecap: round;
+}

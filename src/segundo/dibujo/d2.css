@@ -192,3 +192,21 @@
 .d2-quiz-iso {
   max-width: 220px;
 }
+.d2-view .edge.hid {
+  stroke-width: 1.4;
+  stroke-dasharray: 5 3;
+  stroke-linecap: butt;
+}
+.d2-3d-canvas {
+  height: 420px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 30%, #1b2a44, #0b1220);
+  touch-action: none;
+}
+.d2-3d-cams {
+  margin-bottom: 10px;
+}
+.d2-3d-cams .segmented {
+  flex-wrap: wrap;
+}

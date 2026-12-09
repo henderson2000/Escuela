@@ -3,7 +3,8 @@ import { SubjectHome } from '../pages/SubjectHome'
 import { DIBUJO2_TOPICS } from '../segundo/dibujo/theory'
 import { DIBUJO2_GUIDE } from '../segundo/dibujo/guide'
 import { DIBUJO2_GAMES } from '../segundo/dibujo/games'
-import { IsoSvg, PIEZAS, VistasPage } from '../segundo/dibujo/vistas'
+import { IsoSvg, PIEZAS } from '../segundo/dibujo/vistas'
+import { VistasPage } from '../segundo/dibujo/vistas3d'
 
 function Home() {
   return (
@@ -21,7 +22,7 @@ function Home() {
       ]}
       sections={[
         { to: '/teoria', icon: '📘', title: 'Teoría', text: 'Líneas, formatos y rótulo; vistas ISO E y centrado; escala; acotación, diámetros y radios. Con calculadoras.' },
-        { to: '/vistas', icon: '🧊', title: 'Vistas', text: 'Elegí una pieza o armala con cubos: se dibujan su isométrica y su triedro fundamental.' },
+        { to: '/vistas', icon: '🧊', title: 'Vistas', text: 'Girá la pieza en 3D, agregale y sacale cubos (huecos, túneles) y mirá su triedro fundamental con aristas ocultas.' },
         { to: '/ejercicios', icon: '📝', title: 'Guía', text: 'La consigna de las láminas, centrado de vistas, escalas y acotación. Se corrige sola.' },
         { to: '/juegos', icon: '🎮', title: 'Juegos', text: '¿Cuál es la vista?, escalas, y acotación y normas.' },
       ]}

@@ -1,7 +1,5 @@
 // Vistas ISO E de piezas hechas con cubos: la pieza es un "mapa de alturas" (cuántos cubos hay apilados en cada casilla).
 // Se dibuja en isométrica y en sus tres vistas (alzado, planta y perfil izquierdo) dispuestas según el método europeo.
-import { useState } from 'react'
-import { Toggle } from '../../components/ui'
 import './d2.css'
 
 /** h[fila][col]: fila 0 = el frente de la pieza, col 0 = la izquierda. */
@@ -175,86 +173,6 @@ export function SimboloISOE({ size = 90 }: { size?: number }) {
       <line x1={46} y1={22} x2={86} y2={22} className="ax" />
       <line x1={66} y1={2} x2={66} y2={42} className="ax" />
     </svg>
-  )
-}
-
-export function VistasPage() {
-  const [id, setId] = useState(PIEZAS[0].id)
-  const [h, setH] = useState(PIEZAS[0].h.map((r) => [...r]))
-  const [edit, setEdit] = useState(false)
-  const [hide, setHide] = useState(false)
-  const pick = (pid: string) => {
-    setId(pid)
-    setH(PIEZAS.find((p) => p.id === pid)!.h.map((r) => [...r]))
-  }
-  const bump = (r: number, c: number) => {
-    if (!edit) return
-    setId('')
-    setH((old) => {
-      const n = old.map((row) => [...row])
-      n[r][c] = (n[r][c] + 1) % 4
-      if (n.flat().every((x) => x === 0)) n[r][c] = 1
-      return n
-    })
-  }
-  const blank = () => {
-    setId('')
-    setH([
-      [1, 0, 0],
-      [0, 0, 0],
-      [0, 0, 0],
-    ])
-    setEdit(true)
-  }
-  return (
-    <div className="page">
-      <h1>
-        Vistas <span className="accent">ISO E</span>
-      </h1>
-      <p className="lead">
-        Elegí una pieza (o armá la tuya con cubos) y mirá cómo quedan el alzado, la planta y el perfil izquierdo, ubicados como pide el método
-        europeo (IRAM 4501).
-      </p>
-      <div className="row wrap">
-        <select className="input" value={id} onChange={(e) => pick(e.target.value)} aria-label="Pieza">
-          {id === '' && <option value="">Pieza propia</option>}
-          {PIEZAS.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-        <button type="button" className="btn" onClick={blank}>
-          Armar una pieza nueva
-        </button>
-        <Toggle label="Editar: tocá una casilla para apilar cubos (0 a 3)" value={edit} onChange={setEdit} />
-        <Toggle label="Ocultar las vistas (para practicar)" value={hide} onChange={setHide} />
-      </div>
-      <div className="d2-vistas">
-        <div className="card d2-vistas-iso">
-          <IsoSvg h={h} k={34} onCell={edit ? bump : undefined} />
-          {edit && <p className="hint">Cada clic suma un cubo en esa casilla; al pasar de 3 vuelve a 0.</p>}
-        </div>
-        <div className="card">
-          <IsoELayout h={h} k={26} show={{ alzado: !hide, planta: !hide, perfil: !hide }} />
-        </div>
-      </div>
-      <div className="card">
-        <h2>Cómo se ubican (ISO E)</h2>
-        <ul>
-          <li>
-            <b>Alzado</b>: la pieza vista de frente. Es la vista principal: la que más información da.
-          </li>
-          <li>
-            <b>Planta</b>: vista desde arriba, se dibuja <b>debajo</b> del alzado. El frente de la pieza queda abajo.
-          </li>
-          <li>
-            <b>Perfil izquierdo</b>: vista desde la izquierda, se dibuja a la <b>derecha</b> del alzado. El frente queda a la derecha.
-          </li>
-          <li>Las vistas se alinean: el alzado y la planta tienen el mismo largo; el alzado y el perfil, la misma altura.</li>
-        </ul>
-      </div>
-    </div>
   )
 }
 
