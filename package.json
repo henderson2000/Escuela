@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "build:sim": "tsc -b && vite build --config vite.sim.config.ts",
+    "dev:sim": "vite --config vite.sim.config.ts"
   },
   "dependencies": {
     "@codemirror/lang-html": "^6.4.12",

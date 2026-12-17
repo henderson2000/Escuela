@@ -1,0 +1,75 @@
+.sim-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: auto;
+  align-items: center;
+}
+.sim-nav a {
+  color: var(--muted);
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+}
+.sim-nav a:hover {
+  color: var(--text);
+  background: var(--card2);
+}
+.sim-nav a.active {
+  color: var(--text);
+  background: #0f3550;
+}
+.sim-back {
+  border: 1px solid var(--line);
+}
+.sim-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+.sim-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  transition: border-color 0.15s, transform 0.15s;
+}
+.sim-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+.sim-card.soon {
+  opacity: 0.8;
+}
+.sim-icon {
+  font-size: 2rem;
+}
+.sim-where {
+  font-size: 0.8rem;
+  color: var(--accent);
+}
+.sim-card span:last-child {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.sim-help {
+  margin-top: 14px;
+  color: var(--muted);
+}
+.sim-help summary {
+  cursor: pointer;
+  color: var(--text);
+}
+@media (max-width: 700px) {
+  .sim-nav {
+    margin-left: 0;
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+}

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { Viewer } from '../../three/lazy3d'
 import { useSub } from '../../lib/nav'
 import { useSubject } from '../../lib/subject'
+import { simLink } from '../../lib/sites'
 
 const SECTIONS = [
   { to: '/componentes', icon: '🧊', title: 'LOGO! en 3D', text: 'El LOGO! 8 por dentro y por fuera, el contactor, los pulsadores y el hongo. Despiezalos y probalos.' },
@@ -29,9 +30,9 @@ export function LogoHome() {
             <Link to={sub('/simulador')} className="btn primary big">
               Abrir el simulador
             </Link>
-            <Link to={sub('/guia')} className="btn big">
-              Guía de ejercicios
-            </Link>
+            <a href={simLink('plc/kop')} target="_blank" rel="noopener" className="btn big">
+              Contactos (KOP) ↗
+            </a>
           </div>
         </div>
         {logo && (

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { Viewer } from '../../three/lazy3d'
 import { useSub } from '../../lib/nav'
 import { useSubject } from '../../lib/subject'
+import { simLink } from '../../lib/sites'
 
 const SECTIONS = [
   { to: '/componentes', icon: '🧊', title: 'Torno en 3D', text: 'El torno paralelo, sus platos, puntos, lunetas y herramientas de corte. Movelos, encendelos y despiezalos.' },
@@ -28,9 +29,9 @@ export function TornoHome() {
             <Link to={sub('/componentes')} className="btn primary big">
               Ver el torno en 3D
             </Link>
-            <Link to={sub('/teoria')} className="btn big">
-              Teoría
-            </Link>
+            <a href={simLink('torno')} target="_blank" rel="noopener" className="btn big">
+              🕹 Manejar el torno ↗
+            </a>
           </div>
         </div>
         {torno && (

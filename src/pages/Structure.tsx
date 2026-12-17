@@ -249,11 +249,17 @@ export function TopNav() {
       )}
       {subject && getRotation(anio, materia)?.ready && nav && (
         <nav className="nav" aria-label="Secciones del taller" ref={navRef}>
-          {nav.map((n) => (
-            <NavLink key={n.to} to={base + n.to} end={n.end}>
-              {n.label}
-            </NavLink>
-          ))}
+          {nav.map((n) =>
+            n.href ? (
+              <a key={n.href} href={n.href} target="_blank" rel="noopener" className="nav-ext">
+                {n.label} ↗
+              </a>
+            ) : (
+              <NavLink key={n.to} to={base + n.to} end={n.end}>
+                {n.label}
+              </NavLink>
+            ),
+          )}
         </nav>
       )}
     </div>
@@ -272,7 +278,7 @@ export function DocumentTitle() {
     if (subject) {
       const nav = SUBJECT_NAV[subjectKey(anio, materia)] ?? []
       const here = '/' + rest.join('/')
-      const section = nav.filter((n) => n.to && (here === n.to || here.startsWith(n.to + '/'))).sort((a, b) => b.to.length - a.to.length)[0]
+      const section = nav.filter((n) => n.to && !n.href && (here === n.to || here.startsWith(n.to + '/'))).sort((a, b) => b.to.length - a.to.length)[0]
       if (section) parts.push(section.label)
       parts.push(subject.name)
     }

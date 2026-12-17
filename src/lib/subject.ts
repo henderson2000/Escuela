@@ -20,7 +20,7 @@ export interface SubjectContent {
   /** guía de ejercicios (página «Guía», ruta /ejercicios) */
   guide?: GuideSection[]
   /** menú del taller */
-  nav: { to: string; label: string; end?: boolean }[]
+  nav: { to: string; label: string; end?: boolean; /** abre otra página (por ejemplo, la de simuladores) en una pestaña nueva */ href?: string }[]
   /** títulos de las páginas comunes */
   labels?: { components?: string; componentsLead?: string; componentsBack?: string; guideLead?: string }
   /** entorno 3D del laboratorio (dónde se apoyan los modelos) */

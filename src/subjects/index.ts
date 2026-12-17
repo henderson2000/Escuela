@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import type { SubjectContent } from '../lib/subject'
 import { loadModule } from '../lib/lazy'
+import { simLink } from '../lib/sites'
 
 /** Contenido completo de un taller (se descarga al entrar). */
 export interface SubjectEntry extends SubjectContent {
@@ -29,6 +30,7 @@ export const SUBJECT_NAV: Record<string, NavItem[]> = {
     { to: '/laboratorio', label: 'LOGO! 3D' },
     { to: '/teoria', label: 'Teoría' },
     { to: '/simulador', label: 'Simulador' },
+    { to: '', label: 'Contactos (KOP)', href: simLink('plc/kop') },
     { to: '/guia', label: 'Guía' },
     { to: '/juegos', label: 'Juegos' },
   ],
@@ -42,6 +44,7 @@ export const SUBJECT_NAV: Record<string, NavItem[]> = {
   '3/torno': [
     { to: '', label: 'Inicio del taller', end: true },
     { to: '/laboratorio', label: 'Torno 3D' },
+    { to: '', label: 'Manejar el torno', href: simLink('torno') },
     { to: '/teoria', label: 'Teoría' },
     { to: '/ejercicios', label: 'Guía' },
     { to: '/juegos', label: 'Juegos' },

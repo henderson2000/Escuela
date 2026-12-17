@@ -1,0 +1,352 @@
+/* ---------- simulador de contactos (KOP / Ladder) ---------- */
+
+.ld-editor {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.ld-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--card2);
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+.ld-toolbar .grow {
+  flex: 1;
+}
+.ld-time {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: 0.85rem;
+  min-width: 64px;
+}
+.ld-speed {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.ld-speed select {
+  background: var(--bg2);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 3px 4px;
+}
+
+.ld-body {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr) 240px;
+  min-height: 320px;
+}
+
+.ld-palette {
+  border-right: 1px solid var(--line);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ld-pal-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.ld-pal-title {
+  grid-column: 1 / -1;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.ld-pal-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 5px 2px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg2);
+  color: var(--text);
+  font-size: 0.68rem;
+  cursor: pointer;
+}
+.ld-pal-btn:hover {
+  border-color: var(--accent);
+}
+.ld-pal-btn.on {
+  background: #0f3550;
+  border-color: var(--accent);
+}
+.ld-sym {
+  font-family: ui-monospace, monospace;
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: pre;
+}
+
+.ld-canvas {
+  padding: 10px;
+  min-width: 0;
+}
+.ld-help {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.ld-rung {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-bottom: 10px;
+  background: #0d1421;
+}
+.ld-rung-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.85rem;
+}
+.ld-comment {
+  flex: 1;
+  min-width: 140px;
+  background: transparent;
+  border: 1px dashed transparent;
+  color: var(--muted);
+  font: inherit;
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+.ld-comment:hover,
+.ld-comment:focus {
+  border-color: var(--line);
+  outline: none;
+  color: var(--text);
+}
+.ld-rung-tools {
+  display: inline-flex;
+  gap: 2px;
+}
+.ld-scroll {
+  overflow-x: auto;
+  padding: 4px 0;
+}
+.ld-svg {
+  display: block;
+  user-select: none;
+}
+.ld-hit {
+  fill: transparent;
+  stroke: transparent;
+  cursor: pointer;
+}
+.ld-cell:hover .ld-hit {
+  fill: #36c2ff12;
+  stroke: #36c2ff40;
+}
+.ld-hit.sel {
+  fill: #36c2ff1f;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.ld-link-hit {
+  fill: transparent;
+  cursor: pointer;
+}
+.ld-link:hover .ld-link-hit {
+  fill: #36c2ff25;
+}
+.ld-addr {
+  fill: #e8edf5;
+  font: 700 13px ui-monospace, monospace;
+}
+.ld-label {
+  fill: #9aa8bd;
+  font: 11px system-ui, sans-serif;
+}
+.ld-k {
+  fill: #e8edf5;
+  font: 700 12px ui-monospace, monospace;
+}
+.ld-ghost {
+  fill: #3b4a63;
+  font: 11px system-ui, sans-serif;
+}
+.ld-box-t {
+  fill: #e8edf5;
+  font: 700 12px ui-monospace, monospace;
+}
+.ld-box-p {
+  fill: #9aa8bd;
+  font: 11px ui-monospace, monospace;
+}
+.ld-box-v {
+  fill: #2fd27a;
+  font: 700 11px ui-monospace, monospace;
+}
+.ld-add {
+  width: 100%;
+}
+
+.ld-side {
+  border-left: 1px solid var(--line);
+  padding: 10px;
+  font-size: 0.9rem;
+}
+.ld-props h3 {
+  margin-top: 0;
+  font-size: 1rem;
+}
+.ld-warn {
+  color: var(--accent2);
+  font-size: 0.85rem;
+}
+
+.ld-io {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 10px;
+  border-top: 1px solid var(--line);
+  background: var(--card2);
+}
+.ld-io-col {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+.ld-io-col h3 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+.ld-io-col .hint {
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+}
+.ld-io-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 8px;
+}
+.ld-in,
+.ld-out {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 6px;
+  background: var(--bg2);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ld-in.sig {
+  border-color: #2fd27a80;
+}
+.ld-out.on {
+  border-color: #2fd27a;
+  box-shadow: 0 0 0 1px #2fd27a40 inset;
+}
+.ld-in-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+.ld-sig {
+  margin-left: auto;
+  font-size: 0.72rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.ld-led {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #334155;
+}
+.ld-led.on {
+  background: #2fd27a;
+  box-shadow: 0 0 6px #2fd27a;
+}
+.ld-push {
+  touch-action: none;
+}
+.ld-push.pressed {
+  background: #2fd27a;
+  color: #06210f;
+  border-color: #2fd27a;
+}
+.ld-push.nc.pressed {
+  background: #ff5a5a;
+  color: #2a0606;
+  border-color: #ff5a5a;
+}
+.ld-in-label,
+.ld-in-dev,
+.ld-add-io {
+  font-size: 0.78rem !important;
+  padding: 3px 5px !important;
+}
+.ld-add-io {
+  margin-top: 8px;
+  max-width: 200px;
+}
+.ld-icon {
+  width: 46px;
+  height: 46px;
+  align-self: center;
+}
+.ld-spin {
+  animation: ld-spin 0.6s linear infinite;
+}
+@keyframes ld-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.ld-mem {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ld-chip {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font: 12px ui-monospace, monospace;
+  background: var(--bg2);
+}
+.ld-chip.on {
+  border-color: #2fd27a;
+  color: #2fd27a;
+}
+
+@media (max-width: 900px) {
+  .ld-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ld-palette {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    flex-direction: row;
+    overflow-x: auto;
+  }
+  .ld-pal-group {
+    grid-template-columns: repeat(5, 64px);
+    flex: none;
+  }
+  .ld-side {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
