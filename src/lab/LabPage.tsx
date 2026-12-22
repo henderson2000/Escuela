@@ -271,14 +271,18 @@ function Lab({ def }: { def: ComponentDef }) {
         )}
 
         <div className="labx-more row wrap">
-          {sims.map((s) => (
+          {sims.map((s) => s.to ? (
+            <Link key={s.to} className="btn small primary" to={sub(s.to)}>
+              🕹 {s.label}
+            </Link>
+          ) : (
             <a key={s.href} className="btn small primary" href={s.href} target="_blank" rel="noopener">
               🕹 {s.label} ↗
             </a>
           ))}
           {hasBench && (
             <Link className="btn small primary" to={sub('/laboratorio/mesa')}>
-              🛠 Usarlo en la mesa de trabajo
+              🕹 Usarlo en el simulador Arduino
             </Link>
           )}
           <Link className="btn small" to={sub(`/componentes/${def.id}`)}>

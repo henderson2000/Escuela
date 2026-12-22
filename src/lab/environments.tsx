@@ -289,7 +289,6 @@ function Banco({ size }: { size: number }) {
       ctx.fillRect(0, 0, w, h)
       // cepillado suave: trazos largos de poco contraste y desenfocados (las rayas finas de 1 px
       // hacían moiré al alejarse)
-      ctx.filter = 'blur(1.5px)'
       for (let i = 0; i < 900; i++) {
         const y = Math.random() * h
         ctx.strokeStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '20,24,30'},${0.015 + Math.random() * 0.03})`
@@ -300,7 +299,10 @@ function Banco({ size }: { size: number }) {
         ctx.lineTo(x + 200 + Math.random() * 400, y)
         ctx.stroke()
       }
-      ctx.filter = 'none'
+      // suavizado de una sola pasada (desenfocar trazo por trazo agotaba la memoria)
+      ctx.globalAlpha = 0.5
+      ctx.drawImage(ctx.canvas, 0, 2)
+      ctx.globalAlpha = 1
       // rayones y marcas de uso
       ctx.strokeStyle = 'rgba(40,44,50,0.16)'
       for (let i = 0; i < 50; i++) {

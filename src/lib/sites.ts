@@ -11,10 +11,10 @@ export const SIMULADORES_URL = env.VITE_SIMULADORES_URL || 'https://villada-simu
 export const simLink = (path: string) => `${SIMULADORES_URL.replace(/\/$/, '')}/#/${path.replace(/^\//, '')}`
 
 /** Simuladores de cada taller: se ofrecen en el menú, en la portada y al lado de cada modelo 3D. */
-export const SIMULADORES: Record<string, { label: string; href: string }[]> = {
+export const SIMULADORES: Record<string, { label: string; href?: string; /** simulador que está dentro del mismo taller */ to?: string }[]> = {
   '3/torno': [{ label: 'Simulador de torno', href: simLink('torno') }],
   '3/electricidad': [
-    { label: 'Simulador de bloques (FUP)', href: simLink('plc/fup') },
+    { label: 'Simulador de bloques (FUP)', to: '/simulador' },
     { label: 'Simulador de contactos (KOP)', href: simLink('plc/kop') },
   ],
 }

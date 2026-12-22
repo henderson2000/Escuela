@@ -70,9 +70,9 @@ function Home() {
         ))}
         <a className="sim-card soon" href={TALLERES_URL + '#/3/electronica/laboratorio/mesa'} target="_blank" rel="noopener">
           <span className="sim-icon">🔌</span>
-          <strong>Mesa de trabajo con Arduino ↗</strong>
+          <strong>Simulador Arduino ↗</strong>
           <span className="sim-where">3er año · Electrónica</span>
-          <span>Por ahora sigue en la página del taller (con sus misiones y lamparitas). Próximamente también acá.</span>
+          <span>Armá el circuito en la protoboard, programalo en C y probalo. Está en la página del taller, con sus misiones.</span>
         </a>
       </div>
     </div>

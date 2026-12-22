@@ -92,7 +92,6 @@ function useSheetTexture(finish: SheetFinish) {
       ctx.fillRect(0, 0, w, h);
       let seed = 7;
       const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-      ctx.filter = "blur(0.8px)";
       for (let k = 0; k < 2600; k++) {
         const y = rnd() * h;
         const x = rnd() * w;
@@ -112,7 +111,10 @@ function useSheetTexture(finish: SheetFinish) {
         ctx.lineTo(x + len / 2 + w, y);
         ctx.stroke();
       }
-      ctx.filter = "none";
+      // suavizado de una sola pasada (desenfocar raya por raya colgaba las computadoras lentas)
+      ctx.globalAlpha = 0.5;
+      ctx.drawImage(ctx.canvas, 0.8, 0.8);
+      ctx.globalAlpha = 1;
     },
     [finish],
   );

@@ -7,7 +7,7 @@ import { useSub } from '../lib/nav'
 const ArduinoModel = lazyModel(() => import('../three/models/Arduino'), 'ArduinoModel')
 
 const SECTIONS = [
-  { to: '/laboratorio/mesa', icon: '🛠', title: 'Mesa de trabajo', text: 'Armá circuitos con el Arduino en la protoboard, programalo en C como en el IDE y simulalo: LEDs, pulsadores, potenciómetros y monitor serie.' },
+  { to: '/laboratorio/mesa', icon: '🕹', title: 'Simulador Arduino', text: 'Armá circuitos con el Arduino en la protoboard, programalo en C como en el IDE y simulalo: LEDs, pulsadores, potenciómetros y monitor serie.' },
   { to: '/laboratorio/misiones', icon: '🎯', title: 'Misiones guiadas', text: 'Proyectos paso a paso que se corrigen solos: Blink, semáforo, pulsador, dimmer y contador. Armar → cablear → programar → probar.' },
   { to: '/laboratorio', icon: '🔬', title: 'Laboratorio 3D', text: 'Resistencias, LEDs, Arduino UNO y Nano, sensores y actuadores sobre la mesa: tocá cada parte, mirá los pines, despiezalos y usalos.' },
   { to: '/teoria', icon: '📘', title: 'Teoría', text: 'Ley de Ohm, serie y paralelo, divisor de tensión, PWM… con calculadoras interactivas.' },
@@ -33,7 +33,7 @@ export function ElectronicsHome() {
               Abrir el laboratorio
             </Link>
             <Link to={sub('/laboratorio/mesa')} className="btn big">
-              Mesa de trabajo
+              🕹 Simulador Arduino
             </Link>
             <Link to={sub('/juegos')} className="btn big">
               Jugar

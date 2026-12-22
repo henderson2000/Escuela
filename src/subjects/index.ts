@@ -19,7 +19,7 @@ export const SUBJECT_NAV: Record<string, NavItem[]> = {
   '3/electronica': [
     { to: '', label: 'Inicio del taller', end: true },
     { to: '/laboratorio', label: 'Laboratorio', end: true },
-    { to: '/laboratorio/mesa', label: 'Mesa de trabajo' },
+    { to: '/laboratorio/mesa', label: 'Simulador Arduino' },
     { to: '/laboratorio/misiones', label: 'Misiones' },
     { to: '/teoria', label: 'Teoría' },
     { to: '/actividades', label: 'Actividades' },
