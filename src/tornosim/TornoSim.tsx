@@ -452,7 +452,7 @@ export function TornoSim() {
                     Ø <strong>{fmt(Math.round(sim.diameterAt(L - measureAt) / 0.02) * 0.02, 2)}</strong> mm
                   </span>
                   <span>
-                    Largo <strong>{fmt(Math.round(L / 0.02) * 0.02, 2)}</strong> mm
+                    Largo <strong>{fmt(Math.round(sim.largo() / 0.02) * 0.02, 2)}</strong> mm
                   </span>
                 </div>
               </>

@@ -413,3 +413,13 @@ test('la práctica guiada avanza sólo cuando cada paso está bien hecho', async
   assert.equal(avanza(), PASOS.length)
   assert.equal(checkMission(s, m).score, 100)
 })
+
+test('refrentar apenas corrido de la medida, dentro de lo que acepta la guía, da 100', () => {
+  for (const x of [86.88, 86.95, 87.05, 87.12]) {
+    const s = ready('aluminio', 710)
+    for (const v of [89, 88, x]) facing(s, v)
+    stop(s)
+    const r = checkMission(s, mission('refrentado'))
+    assert.equal(r.score, 100, x + ' ' + JSON.stringify(r.checks[0]))
+  }
+})

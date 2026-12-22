@@ -253,6 +253,14 @@ export class LatheSim {
     return 0
   }
 
+  /** dónde quedó de verdad la cara del último corte: el perfil se guarda cada 0,25 mm y eso no alcanza para medir */
+  private faceX = STOCK_L
+  /** largo como lo mide el calibre */
+  largo() {
+    const L = this.length()
+    return Math.abs(this.faceX - L) <= STEP + EPS ? this.faceX : L
+  }
+
   /** Ø de la pieza a una distancia x del plato */
   diameterAt(x: number) {
     const i = Math.round(x / STEP)
@@ -270,6 +278,7 @@ export class LatheSim {
     if (mat) this.material = mat
     this.stockR = stockD / 2
     this.stockL = stockL
+    this.faceX = stockL
     for (let i = 0; i < N; i++) this.r[i] = i * STEP <= stockL + EPS ? this.stockR : 0
     this.b.fill(0)
     this.th.fill(0)
@@ -820,6 +829,7 @@ export class LatheSim {
         if (this.r[i] > 0) this.chips++
         this.r[i] = 0
       }
+      this.faceX = nx
       const { total, bad } = this.faceRun
       if (total > 1) this.faceFinish = this.wear > 70 || bad / total > 0.15 ? 3 : 1
       this.faceRun = { total: 0, bad: 0 }
@@ -1090,7 +1100,7 @@ export function checkMission(sim: LatheSim, m: Mission): { checks: Check[]; scor
     const ok = Math.abs(got - want) <= tol + 1e-6
     checks.push({ label, want: `${pre}${coma(want, 2)} ± ${coma(tol, 2)}`, got: `${pre}${coma(got, 2)}`, ok, hint: ok ? undefined : falta(got, want), dim: true, ...extra })
   }
-  medida('Largo total', m.length, m.tolL, L, '', { dim: m.length !== (m.stockL ?? STOCK_L) })
+  medida('Largo total', m.length, m.tolL, sim.largo(), '', { dim: m.length !== (m.stockL ?? STOCK_L) })
 
   /** diámetro menor y mayor entre dos distancias al plato */
   const rango = (x0: number, x1: number) => {

@@ -65,7 +65,7 @@ export const PASOS: Paso[] = [
   refrentar(87, 3),
   retirar(3),
   { titulo: 'Frená', texto: 'Parar el torno es lo primero antes de medir. Esperá a que se detenga del todo.', donde: () => 'arrancar', ok: (s) => s.dir === 0 && s.rpm < 1 },
-  { titulo: 'Medí', texto: 'Mirá el largo en el calibre y escribilo acá abajo.', donde: () => 'calibre', ok: (s, c) => c.medida !== null && Math.abs(c.medida - s.length()) <= 0.1 },
+  { titulo: 'Medí', texto: 'Mirá el largo en el calibre y escribilo acá abajo.', donde: () => 'calibre', ok: (s, c) => c.medida !== null && Math.abs(c.medida - s.largo()) <= 0.1 },
   { titulo: 'Entregá', texto: 'Si está entre 86,8 y 87,2 mm, entregá la pieza para ver la nota.', donde: () => 'entregar', ok: (_, c) => c.entregada },
 ]
 const ARRANQUE = 6
@@ -74,7 +74,7 @@ const ULTIMO_CORTE = 15
 
 /** algo que hay que arreglar antes de seguir con el paso */
 export function problema(s: LatheSim, i: number): { texto: string; donde: string } | null {
-  if (s.thrown || s.length() < 86.75) return { texto: s.thrown ? 'La pieza salió despedida. Poné una nueva y arrancamos otra vez.' : 'Cortaste de más: la pieza quedó más corta que en el plano. Poné una nueva y arrancamos otra vez.', donde: 'nueva' }
+  if (s.thrown || s.largo() < 86.8) return { texto: s.thrown ? 'La pieza salió despedida. Poné una nueva y arrancamos otra vez.' : 'Cortaste de más: la pieza quedó más corta que en el plano. Poné una nueva y arrancamos otra vez.', donde: 'nueva' }
   if (s.emergency) return { texto: 'Está apretada la parada de emergencia. Soltala.', donde: 'emergencia' }
   if (s.broken || s.wear >= 100) {
     if (s.running) return { texto: 'La cuchilla no corta más. Pará el torno para cambiarla.', donde: 'arrancar' }

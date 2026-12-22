@@ -95,7 +95,7 @@ export function Guia({ sim, entregada, onSalir }: { sim: LatheSim; entregada: bo
           <label className="ts-guia-dato">
             Largo medido{' '}
             <input className="input" inputMode="decimal" value={medida} onChange={(e) => setMedida(e.target.value)} placeholder="mm" /> mm
-            {ctx.medida !== null && Math.abs(ctx.medida - sim.length()) > 0.1 && ' Volvé a mirar el calibre.'}
+            {ctx.medida !== null && Math.abs(ctx.medida - sim.largo()) > 0.1 && ' Volvé a mirar el calibre.'}
           </label>
         )}
         {!fin && (
