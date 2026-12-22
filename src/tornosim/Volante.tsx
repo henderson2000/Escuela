@@ -5,11 +5,19 @@ const fmt = (v: number, d = 2) => v.toFixed(d).replace('.', ',')
 const PX = 9 // ancho de una división en la lupa del nonio
 
 /** para qué lado gira cada volante: +1 si en sentido horario la posición del carro aumenta */
-const SIGN: Record<Axis, 1 | -1> = { x: 1, r: -1, c: 1 }
-const position = (sim: LatheSim, a: Axis) => (a === 'x' ? sim.carX : a === 'r' ? 2 * sim.crossR : sim.comp)
-const zero = (sim: LatheSim, a: Axis) => (a === 'x' ? sim.zeroX : a === 'r' ? sim.zeroD : sim.zeroC)
+const SIGN: Record<Axis, 1 | -1> = { x: 1, r: -1, c: 1, q: 1 }
+const position = (sim: LatheSim, a: Axis) => (a === 'x' ? sim.carX : a === 'r' ? 2 * sim.crossR : a === 'q' ? sim.quill : sim.comp)
+const zero = (sim: LatheSim, a: Axis) => (a === 'x' ? sim.zeroX : a === 'r' ? sim.zeroD : a === 'q' ? sim.zeroQ : sim.zeroC)
+/** charriot y contrapunta: su medida crece al avanzar */
+const crece = (a: Axis) => a === 'c' || a === 'q'
+const ponerCero = (sim: LatheSim, a: Axis) => {
+  if (a === 'x') sim.zeroX = sim.carX
+  else if (a === 'r') sim.zeroD = 2 * sim.crossR
+  else if (a === 'q') sim.zeroQ = sim.quill
+  else sim.zeroC = sim.comp
+}
 /** lectura del nonio: crece al avanzar (hacia el plato o hacia el centro), como en la máquina */
-const advance = (sim: LatheSim, a: Axis) => (position(sim, a) - zero(sim, a)) * (a === 'c' ? 1 : -1)
+const advance = (sim: LatheSim, a: Axis) => (position(sim, a) - zero(sim, a)) * (crece(a) ? 1 : -1)
 
 /** milímetros que recorre el carro en una división del nonio */
 const divMm = (a: Axis) => WHEELS[a].perTurn / WHEELS[a].divs
@@ -31,8 +39,8 @@ function stripTicks(a: Axis) {
   for (let i = -20; i <= WHEELS[a].divs + 20; i++) d += `M${(a === 'x' ? i : -i) * PX} 0V${i % 10 === 0 ? 13 : i % 5 === 0 ? 10 : 7}`
   return d
 }
-const DIAL: Record<Axis, string> = { x: ticks('x'), r: ticks('r'), c: ticks('c') }
-const STRIP: Record<Axis, string> = { x: stripTicks('x'), r: stripTicks('r'), c: stripTicks('c') }
+const DIAL: Record<Axis, string> = { x: ticks('x'), r: ticks('r'), c: ticks('c'), q: ticks('q') }
+const STRIP: Record<Axis, string> = { x: stripTicks('x'), r: stripTicks('r'), c: stripTicks('c'), q: stripTicks('q') }
 
 /** un solo ciclo de dibujo para todos los volantes; si la compu no llega, se dibujan cuadro por medio */
 const drawers = new Set<(now: number) => void>()
@@ -103,7 +111,7 @@ export function Volante({
     }
     const draw = (now: number) => {
       const adv = advance(sim, axis)
-      const pos = showReal ? (axis === 'x' ? sim.x : axis === 'r' ? 2 * sim.rad : sim.comp) : position(sim, axis) - zero(sim, axis)
+      const pos = showReal ? (axis === 'x' ? sim.x : axis === 'r' ? 2 * sim.rad : axis === 'q' ? sim.quill : sim.comp) : position(sim, axis) - zero(sim, axis)
       const key = `${adv.toFixed(4)}|${pos.toFixed(4)}|${sim.turns(axis).toFixed(5)}`
       if (key === last) return
       // el número alcanza con 15 veces por segundo; el último valor siempre se escribe
@@ -237,7 +245,7 @@ export function Volante({
       <div className="ts-wheel-info">
         <div className="ts-wheel-head">
           <span>{title}</span>
-          <button className="btn small ghost" onClick={() => (axis === 'x' ? (sim.zeroX = sim.carX) : axis === 'r' ? (sim.zeroD = 2 * sim.crossR) : (sim.zeroC = sim.comp))} title="Girar el anillo del nonio hasta el cero (el carro no se mueve)">
+          <button className="btn small ghost" onClick={() => ponerCero(sim, axis)} title="Girar el anillo del nonio hasta el cero (el carro no se mueve)">
             0
           </button>
         </div>
@@ -254,8 +262,8 @@ export function Volante({
         </div>
         <p className="ts-div">1 div. = {fmt(divReading(axis))} mm{WHEELS[axis].diameter ? ' Ø' : ''}</p>
         <div className="ts-wheel-btns">
-          {btn(axis === 'c' ? 1 : -1, minus, 'avanzar')}
-          {btn(axis === 'c' ? -1 : 1, plus, 'retirar')}
+          {btn(crece(axis) ? 1 : -1, minus, 'avanzar')}
+          {btn(crece(axis) ? -1 : 1, plus, 'retirar')}
         </div>
       </div>
     </div>

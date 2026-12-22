@@ -328,6 +328,59 @@
   background: #0f3550;
   border-color: var(--accent);
 }
+/* torreta, charriot, roscado y contrapunta */
+.ts-torre {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.ts-tool {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 2px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg2);
+  color: var(--text);
+  font: 600 0.74rem system-ui, sans-serif;
+  cursor: pointer;
+}
+.ts-tool svg {
+  height: 34px;
+}
+.ts-tool path {
+  fill: #aab4be;
+  stroke: #59626c;
+}
+.ts-tool.on {
+  background: #0f3550;
+  border-color: var(--accent);
+}
+.ts-tool.on path {
+  fill: #e0b13c;
+  stroke: #7a5a10;
+}
+.ts-angulo {
+  display: grid;
+  grid-template-columns: 40px 1fr 40px 48px;
+  gap: 4px;
+  align-items: center;
+}
+.ts-angulo output {
+  text-align: center;
+  font: 700 1.15rem ui-monospace, monospace;
+}
+.ts-box input[type='range'] {
+  width: 100%;
+}
+.ts-pasos {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
 .ts-note {
   margin: 0;
   font-size: 0.78rem;
@@ -490,7 +543,7 @@
   font-variant-numeric: tabular-nums;
 }
 .ts-dro small {
-  font: 0.68rem system-ui, sans-serif;
+  font: 0.62rem system-ui, sans-serif;
   color: var(--muted);
 }
 .ts-wheel-btns {

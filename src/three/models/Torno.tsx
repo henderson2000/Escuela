@@ -948,8 +948,17 @@ export function Charriot({ cz, ang }: { cz: number; ang: number }) {
   )
 }
 
+/** Manija que bloquea la torre: siempre se aprieta hacia el mismo lado, aunque la torre gire. */
+export function PalancaTorre() {
+  return (
+    <group position={[0, 23, 0]} rotation={[0, -0.95, -Math.PI / 2 + 0.25]}>
+      <Lever len={8} r={0.45} knob={0.9} />
+    </group>
+  )
+}
+
 /** Torre portaherramientas de 4 posiciones con el portainsertos en el lado izquierdo. */
-export function TorrePortaherramientas({ cz, tool }: { cz: number; tool?: ReactNode }) {
+export function TorrePortaherramientas({ cz, tool, tools }: { cz: number; tool?: ReactNode; /** una herramienta por lado: cada una llega al lugar de trabajo girando la torre 90° */ tools?: ReactNode[] }) {
   const geo = useMemo(
     () =>
       boxesGeometry([
@@ -982,14 +991,16 @@ export function TorrePortaherramientas({ cz, tool }: { cz: number; tool?: ReactN
       <mesh position={[0, 22.4, 0]} material={M.steel}>
         <cylinderGeometry args={[1.0, 1.2, 2.0, 16]} />
       </mesh>
-      <group position={[0, 23, 0]} rotation={[0, -0.95, -Math.PI / 2 + 0.25]}>
-        <Lever len={8} r={0.45} knob={0.9} />
-      </group>
+      {!tools && <PalancaTorre />}
       {/* suplemento y portainsertos: la punta queda a la altura del eje */}
-      <B p={[-3.25, 15.5, -1.5]} s={[3.0, 1.0, 13]} m={M.satin} />
-      <group position={[-3.25, 16, -8.85]} rotation={[0, Math.PI / 2, 0]}>
-        {tool ?? <Portainserto />}
-      </group>
+      {(tools ?? [tool ?? <Portainserto />]).map((t, i) => (
+        <group key={i} rotation={[0, (-i * Math.PI) / 2, 0]}>
+          <B p={[-3.25, 15.5, -1.5]} s={[3.0, 1.0, tools ? 9.8 : 13]} m={M.satin} />
+          <group position={[-3.25, 16, -8.85]} rotation={[0, Math.PI / 2, 0]}>
+            {t}
+          </group>
+        </group>
+      ))}
     </group>
   )
 }

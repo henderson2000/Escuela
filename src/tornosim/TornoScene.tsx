@@ -4,8 +4,8 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import { LocalEnvironment } from '../three/Viewer'
-import { MATERIALS, N, STEP, STOCK_L, STOCK_R, type LatheSim } from './engine'
-import { Carros, Maquina, Plato } from './Maquina'
+import { MATERIALS, N, STEP, STOCK_L, type LatheSim } from './engine'
+import { Carros, Cola, Maquina, Plato } from './Maquina'
 import { Taller } from './Taller'
 
 const S = 0.01 // milímetros → unidades de la escena
@@ -18,43 +18,76 @@ const VIEWS: Record<CamView, { pos: [number, number, number]; target: [number, n
   detalle: { pos: [-28, 128, 92], target: [0, 0, 0] }, // se corre a la herramienta
 }
 
-/** perfil de la pieza para LatheGeometry: (radio, x) — sólo los puntos donde cambia el radio */
+/**
+ * Perfil de la pieza: aros (radio, x) desde el plato hasta la punta y, si hay agujero, de vuelta por adentro.
+ * Sólo se guardan los puntos donde cambia algo. `cell` ≥ 0 marca los aros que llevan rosca.
+ */
+interface Aro {
+  r: number
+  x: number
+  f: number
+  cell: number
+}
 function buildProfile(sim: LatheSim) {
-  const pts: THREE.Vector2[] = []
-  const fin: number[] = []
-  const push = (r: number, x: number, f: number) => {
+  const pts: Aro[] = []
+  const push = (r: number, x: number, f: number, cell = -1) => {
     const last = pts[pts.length - 1]
-    if (last && Math.abs(last.x - r) < 1e-4 && Math.abs(last.y - x) < 1e-4) return
-    pts.push(new THREE.Vector2(r, x))
-    fin.push(f)
+    if (last && Math.abs(last.r - r) < 1e-4 && Math.abs(last.x - x) < 1e-4) return
+    pts.push({ r, x, f, cell })
   }
-  push(0, -30, 0)
-  push(STOCK_R, -30, 0)
-  push(STOCK_R, 0, 0)
+  const hueca = sim.b[0] > 0.05
+  push(hueca ? sim.b[0] : 0, -30, 0)
+  push(sim.stockR, -30, 0)
+  push(sim.stockR, 0, 0)
   let lastR = sim.r[0]
   let lastF = sim.finish[0]
-  push(lastR, 0, lastF)
   let end = 0
+  let lastCell = 0
+  push(lastR, 0, lastF)
   for (let i = 1; i < N; i++) {
     const r = sim.r[i]
     const f = sim.finish[i]
     const x = i * STEP
     if (r <= 0.001 && lastR <= 0.001) continue
-    if (Math.abs(r - lastR) > 0.002 || f !== lastF) {
-      push(lastR, x, lastF)
-      push(r, x, f)
+    const rosca = r > 0.001 && sim.th[i] > 0.02
+    const dr = Math.abs(r - lastR)
+    if (dr > 0.002 || f !== lastF || rosca) {
+      // un cambio chico es un cono o un chaflán: se une en diagonal. Uno grande es un escalón.
+      if (dr > 0.32 || r <= 0.001) {
+        push(lastR, x, lastF)
+        push(r, x, f, rosca ? i : -1)
+      } else {
+        push(lastR, x - STEP, lastF, sim.th[i - 1] > 0.02 ? i - 1 : -1)
+        push(r, x, f, rosca ? i : -1)
+      }
       lastR = r
       lastF = f
     }
-    if (r > 0.001) end = x
+    if (r > 0.001) {
+      end = x
+      lastCell = i
+    }
   }
-  if (lastR > 0.001) push(lastR, Math.min(STOCK_L, end + STEP * 0), lastF)
-  push(0, Math.max(end, 0.01), lastF)
-  return { pts, fin }
+  if (lastR > 0.001) push(lastR, end, lastF)
+  // frente y, si está agujereada, la pared de adentro
+  let b = sim.b[lastCell]
+  push(b > 0.05 ? b : 0, Math.max(end, 0.01), Math.max(1, lastF))
+  if (b > 0.05) {
+    for (let i = lastCell - 1; i >= 0 && b > 0.05; i--) {
+      const nb = sim.b[i]
+      if (Math.abs(nb - b) > 0.01 || i === 0) {
+        push(b, (i + 1) * STEP, 2)
+        push(Math.max(0, nb), i * STEP, 2)
+        b = nb
+      }
+    }
+    if (hueca) push(sim.b[0], -30, 2)
+  }
+  return pts
 }
 
 const SEG = 48
-const MAX_PTS = 2 * N + 12
+const MAX_PTS = 4 * N + 24
 const COS = Array.from({ length: SEG + 1 }, (_, j) => Math.cos((j / SEG) * 2 * Math.PI))
 const SIN = Array.from({ length: SEG + 1 }, (_, j) => Math.sin((j / SEG) * 2 * Math.PI))
 
@@ -149,7 +182,7 @@ function Workpiece({ sim }: { sim: LatheSim }) {
     }
     if (ver.current === sim.version) return
     ver.current = sim.version
-    const { pts, fin } = buildProfile(sim)
+    const pts = buildProfile(sim)
     const mat = MATERIALS[sim.material]
     const cut = new THREE.Color(mat.color)
     const rough = new THREE.Color(mat.color).lerp(new THREE.Color('#6b7280'), 0.35)
@@ -170,11 +203,11 @@ function Workpiece({ sim }: { sim: LatheSim }) {
     for (let s = 0; s < segs; s++) {
       const a = pts[s]
       const b = pts[s + 1]
-      // pts guarda (radio, x): la normal del tramo apunta hacia afuera de la pieza
-      const len = Math.hypot(b.x - a.x, b.y - a.y) || 1
-      const nr = (b.y - a.y) / len
-      const nx = -(b.x - a.x) / len
-      const f = fin[s + 1] || fin[s]
+      // la normal del tramo apunta hacia afuera de la pieza (en el agujero, hacia el eje)
+      const len = Math.hypot(b.r - a.r, b.x - a.x) || 1
+      const nr = (b.x - a.x) / len
+      const nx = -(b.r - a.r) / len
+      const f = a.f && b.f ? Math.max(a.f, b.f) : b.f || a.f
       const c = f === 0 ? scale : f === 3 ? rough : cut
       const mi = Math.max(0, Math.min(3, Math.round(f)))
       if (mi !== run.mat) {
@@ -183,22 +216,44 @@ function Workpiece({ sim }: { sim: LatheSim }) {
       }
       // en los frentes las marcas son círculos: la textura corre con el radio
       const cara = Math.abs(nx) > 0.7
-      for (const p of [a, b])
+      for (const p of [a, b]) {
+        const h = p.cell >= 0 ? sim.th[p.cell] : 0
+        const paso = h ? sim.thPitch[p.cell] || 1 : 1
+        const fase = h ? sim.thPhase[p.cell] : 0
         for (let j = 0; j <= SEG; j++) {
           const m = f === 0 && j % 12 === 0 ? 0.7 : 1 // unas franjas para que se note el giro
+          let r = p.r
+          let ax = nx
+          let ar = nr
+          let luz = m
+          if (h) {
+            // el surco es una hélice a la derecha: su centro está donde pasó la punta de la cuchilla
+            const u = j / SEG - 0.25 + fase - p.x / paso
+            const t = u - Math.round(u) // −0,5 … 0,5 del paso
+            const fondo = Math.max(0, 1 - Math.abs(t) * 2.15)
+            r -= h * fondo
+            if (fondo > 0) {
+              // flancos a 60°
+              const s = t > 0 ? 1 : -1
+              ax = 0.8 * s
+              ar = 0.6
+            }
+            luz = 1 - 0.45 * fondo
+          }
           U[q++] = j / SEG
-          U[q++] = (cara ? p.x : p.y) / 4
-          P[k] = p.y
-          P[k + 1] = p.x * COS[j]
-          P[k + 2] = p.x * SIN[j]
-          Q[k] = nx
-          Q[k + 1] = nr * COS[j]
-          Q[k + 2] = nr * SIN[j]
-          C[k] = c.r * m
-          C[k + 1] = c.g * m
-          C[k + 2] = c.b * m
+          U[q++] = (cara ? p.r : p.x) / 4
+          P[k] = p.x
+          P[k + 1] = r * COS[j]
+          P[k + 2] = r * SIN[j]
+          Q[k] = ax
+          Q[k + 1] = ar * COS[j]
+          Q[k + 2] = ar * SIN[j]
+          C[k] = c.r * luz
+          C[k + 1] = c.g * luz
+          C[k + 2] = c.b * luz
           k += 3
         }
+      }
     }
     for (const at of [pos, nor, col]) {
       at.clearUpdateRanges()
@@ -267,7 +322,7 @@ function VirutaLarga({ sim }: { sim: LatheSim }) {
   useFrame((_, dt) => {
     const m = ref.current
     if (!m) return
-    const on = sim.cutting && !sim.broken && sim.material !== 'bronce'
+    const on = sim.cutting && !sim.broken && sim.material !== 'bronce' && !sim.tailNear
     largo.current = on ? largo.current + dt * 0.9 : 0
     if (largo.current > 1) largo.current = 0.12 // se corta sola y empieza otra
     m.visible = on
@@ -297,11 +352,11 @@ function Chips({ sim }: { sim: LatheSim }) {
   useEffect(() => () => geo.dispose(), [geo])
   useFrame((_, dt) => {
     const list = chips.current
-    if (sim.cutting && sim.chips > 0 && list.length < MAX_CHIPS) {
+    if ((sim.cutting || sim.drilling) && sim.chips > 0 && list.length < MAX_CHIPS) {
       const k = Math.min(3, sim.chips)
       for (let i = 0; i < k; i++)
         list.push({
-          p: new THREE.Vector3(sim.x, 2, sim.rad + 2),
+          p: sim.drilling ? new THREE.Vector3(sim.length() + 1, 3, 5) : new THREE.Vector3(sim.x, 2, sim.rad + 2),
           v: new THREE.Vector3((Math.random() - 0.3) * 80, 60 + Math.random() * 120, 60 + Math.random() * 80),
           life: 1.4,
           rot: Math.random() * 6,
@@ -361,6 +416,9 @@ function Quality({ onSlow }: { onSlow: () => void }) {
   return null
 }
 
+/** lo que mira la vista de la cuchilla: la punta de la herramienta que está trabajando */
+const foco = (sim: LatheSim) => (sim.tailNear ? new THREE.Vector3(Math.max(sim.length(), sim.drillX), 0, 0) : new THREE.Vector3(sim.x, 0, sim.rad))
+
 /** avanza la simulación en cada cuadro y mueve la cámara a la vista pedida */
 function Driver({ sim, view, viewNonce }: { sim: LatheSim; view: CamView; viewNonce: number }) {
   const controls = useThree((s) => s.controls) as unknown as OrbitControlsImpl | null
@@ -371,7 +429,7 @@ function Driver({ sim, view, viewNonce }: { sim: LatheSim; view: CamView; viewNo
   useEffect(() => {
     if (!controls) return
     const v = VIEWS[view]
-    const off = view === 'detalle' ? new THREE.Vector3(sim.x, 0, sim.rad) : new THREE.Vector3()
+    const off = view === 'detalle' ? foco(sim) : new THREE.Vector3()
     anim.current = {
       t: 0,
       from: camera.position.clone(),
@@ -388,7 +446,7 @@ function Driver({ sim, view, viewNonce }: { sim: LatheSim; view: CamView; viewNo
     for (let i = 0; i < n; i++) sim.step(d / n)
     // en la vista de la cuchilla, la cámara acompaña a la herramienta
     if (view === 'detalle' && controls && !anim.current) {
-      const now = new THREE.Vector3(sim.x, 0, sim.rad).multiplyScalar(S)
+      const now = foco(sim).multiplyScalar(S)
       if (follow.current) {
         const d = now.clone().sub(follow.current)
         if (d.lengthSq() > 0) {
@@ -434,7 +492,7 @@ function Sol({ sombra }: { sombra: boolean }) {
   return <directionalLight ref={ref} position={[3, 9, 6]} intensity={1.6} color="#fff4e4" castShadow={sombra} shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} />
 }
 
-export const TornoScene = memo(function TornoScene({ sim, view, viewNonce }: { sim: LatheSim; view: CamView; viewNonce: number }) {
+export const TornoScene = memo(function TornoScene({ sim, view, viewNonce, barra }: { sim: LatheSim; view: CamView; viewNonce: number; barra: number }) {
   const v = VIEWS.operador
   // en computadoras lentas se bajan sombras y resolución (la simulación es la misma)
   const [level, setLevel] = useState(0)
@@ -453,7 +511,8 @@ export const TornoScene = memo(function TornoScene({ sim, view, viewNonce }: { s
       <directionalLight position={[-5, 4, -3]} intensity={0.45} color="#a9c4ff" />
       <group scale={S}>
         <Maquina sim={sim} />
-        <Plato sim={sim} />
+        <Plato sim={sim} barra={barra} />
+        <Cola sim={sim} />
         <Workpiece sim={sim} />
         <Carros sim={sim} />
         <Chips sim={sim} />

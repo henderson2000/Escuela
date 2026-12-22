@@ -14,6 +14,7 @@ function ready(material, rpm) {
   s.resetPiece(material)
   Object.assign(s.safety, { anteojos: true, llave: false, ajustada: true, proteccion: true })
   s.setPower(true)
+  assert.ok(SPEEDS.includes(rpm), 'esa velocidad no está en la caja')
   s.setSpeed(SPEEDS.indexOf(rpm))
   s.setDir(1)
   run(s, 2.5)
@@ -147,4 +148,212 @@ test('sin ajustar la pieza, sale despedida', () => {
   goX(s, 80)
   goD(s, 38)
   assert.ok(s.thrown)
+})
+
+/* ---- etapa 2: torreta, conos, rosca y agujeros */
+function setup(id, rpm) {
+  const m = mission(id)
+  const s = new LatheSim()
+  s.resetPiece(m.material, m.stockD, m.stockL)
+  Object.assign(s.safety, { anteojos: true, llave: false, ajustada: true, proteccion: true })
+  s.setPower(true)
+  assert.ok(SPEEDS.includes(rpm), 'esa velocidad no está en la caja')
+  s.setSpeed(SPEEDS.indexOf(rpm))
+  return s
+}
+const start = (s) => (s.setDir(1), run(s, 2.5))
+const goQ = (s, q, sec) => {
+  s.jogQ = (q > s.quill ? 1 : -1) * 2
+  for (let i = 0; i < 40000 && (s.jogQ > 0 ? s.quill < q : s.quill > q); i++) s.step(DT)
+  s.jogQ = 0
+}
+const show = (r, s) => JSON.stringify(r.checks, null, 1) + JSON.stringify(s.incidents)
+
+test('una pieza sin tocar no suma puntos en ningún trabajo', () => {
+  for (const m of MISSIONS) {
+    const s = setup(m.id, 180)
+    assert.equal(checkMission(s, m).score, 0, m.id)
+  }
+})
+
+test('cono: charriot a 10° y se corta sólo con su volante', () => {
+  const s = setup('cono', 280)
+  s.turn('c', -20)
+  run(s, 3)
+  s.setAngle(10)
+  start(s)
+  for (const d of [37, 34, 31, 29, 28]) {
+    goX(s, 92)
+    // el charriot sube 2·tan(10°) por milímetro: el Ø se pone en x = 92 para que dé d en la punta (90)
+    goD(s, d - 4 * Math.tan((10 * Math.PI) / 180))
+    s.timeScale = 5
+    s.jogC = 2
+    for (let i = 0; i < 100000 && s.comp < 46; i++) s.step(DT)
+    s.jogC = 0
+    s.timeScale = 1
+    goD(s, 60)
+    s.turn('c', -s.comp)
+    run(s, 4)
+  }
+  stop(s)
+  near(s.diameterAt(89), 28.35, 0.1)
+  near(s.diameterAt(57), 39.65, 0.1)
+  const r = checkMission(s, mission('cono'))
+  assert.equal(r.score, 100, show(r, s))
+})
+
+function plunge(s, x, d) {
+  goX(s, x)
+  s.jogR = -1
+  for (let i = 0; i < 100000 && s.rad > d / 2 + 1e-9; i++) {
+    if (s.rad - d / 2 < 0.02) s.jogR = -0.1
+    s.step(DT)
+  }
+  s.jogR = 0
+  goD(s, 50)
+}
+
+test('ranura en dos entradas', () => {
+  const s = setup('ranura', 710)
+  goD(s, 60)
+  s.setTool('tronzar')
+  start(s)
+  for (const x of [64, 67]) plunge(s, x, 28)
+  stop(s)
+  const r = checkMission(s, mission('ranura'))
+  assert.equal(r.score, 100, show(r, s))
+})
+
+test('la cuchilla de ranurar se rompe si se mueve de costado', () => {
+  const s = setup('ranura', 710)
+  goD(s, 60)
+  s.setTool('tronzar')
+  start(s)
+  goX(s, 64)
+  goD(s, 36)
+  goX(s, 60)
+  assert.ok(s.broken)
+})
+
+test('el chaflán no se lleva el resto de la punta', () => {
+  const s = setup('ranura', 710)
+  goD(s, 60)
+  s.setTool('chaflan')
+  start(s)
+  plunge(s, 90, 36)
+  near(s.length(), 90, 0.01)
+  near(s.diameterAt(89), 38, 0.3)
+  near(s.diameterAt(80), 40, 0.01)
+})
+
+/** una pasada de rosca con la tuerca siempre cerrada: corta, sale en la salida y vuelve con marcha atrás */
+function pasada(s, depth, { abrir = false } = {}) {
+  goD(s, 20 - 2 * depth)
+  s.setNut(true)
+  s.setDir(1)
+  for (let i = 0; i < 40000 && s.x > 59; i++) s.step(DT)
+  s.turn('r', 14 - s.rad)
+  run(s, 0.6)
+  s.setDir(0)
+  run(s, 3)
+  if (abrir) {
+    s.setNut(false)
+    goX(s, 95)
+  } else {
+    s.setDir(-1)
+    for (let i = 0; i < 100000 && s.x < 95; i++) s.step(DT)
+    s.setDir(0)
+    run(s, 3)
+  }
+}
+function hastaRosca(pitchIdx) {
+  const s = setup('rosca', 280)
+  start(s)
+  for (const d of [23, 21, 20]) turning(s, d, 54, 92)
+  goD(s, 50)
+  s.setTool('tronzar')
+  for (const x of [54, 57]) plunge(s, x, 16)
+  s.setTool('chaflan')
+  plunge(s, 90, 16)
+  stop(s)
+  s.setTool('roscar')
+  s.setPitch(pitchIdx)
+  s.setSpeed(SPEEDS.indexOf(70))
+  goX(s, 95)
+  return s
+}
+
+test('rosca M20 × 2,5 completa', () => {
+  const s = hastaRosca(3)
+  for (const p of [0.3, 0.6, 0.85, 1.1, 1.3, 1.45, 1.53]) pasada(s, p)
+  goD(s, 50)
+  assert.ok(s.x > 53)
+  const r = checkMission(s, mission('rosca'))
+  assert.equal(r.score, 100, show(r, s))
+})
+
+test('abrir la media tuerca cruza la rosca de 2,5 y no la de 2', () => {
+  const cruza = (idx) => {
+    const s = hastaRosca(idx)
+    for (const p of [0.3, 0.6, 0.85, 1.1, 1.3]) pasada(s, p, { abrir: true })
+    return s.thBad.some((v) => v)
+  }
+  assert.equal(cruza(3), true)
+  assert.equal(cruza(2), false)
+})
+
+function buje(centrar) {
+  const s = setup('buje', 450)
+  start(s)
+  for (const x of [49, 48]) facing(s, x)
+  for (const d of [37, 34]) turning(s, d, 18, 52)
+  goD(s, 60)
+  stop(s)
+  s.setTail(true)
+  run(s, 6)
+  if (centrar) {
+    start(s)
+    goQ(s, 16)
+    goQ(s, 0)
+    stop(s)
+  }
+  s.setTailTool('broca12')
+  start(s)
+  for (const q of [35, 60, 72]) {
+    goQ(s, q)
+    goQ(s, 5)
+  }
+  goQ(s, 0)
+  stop(s)
+  return s
+}
+test('buje: centrar y agujerear de lado a lado', () => {
+  const s = buje(true)
+  const r = checkMission(s, mission('buje'))
+  assert.equal(r.score, 100, show(r, s))
+})
+test('sin centrar antes, el agujero queda corrido', () => {
+  assert.ok(buje(false).offCenter)
+})
+test('empujar la broca de golpe la rompe', () => {
+  const s = setup('buje', 180)
+  goD(s, 60)
+  s.setTail(true)
+  run(s, 6)
+  start(s)
+  s.jogQ = 12
+  run(s, 2)
+  assert.ok(s.drillBroken)
+})
+test('el refrigerante baja la temperatura', () => {
+  const heat = (coolant) => {
+    const s = ready('acero', 450)
+    s.coolant = coolant
+    goX(s, 92)
+    goD(s, 38)
+    s.setAuto('x', -1)
+    run(s, 6)
+    return s.heat
+  }
+  assert.ok(heat(true) < heat(false) * 0.6)
 })
