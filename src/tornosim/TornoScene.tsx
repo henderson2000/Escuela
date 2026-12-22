@@ -555,6 +555,17 @@ function Preparar({ lenta }: { lenta: boolean }) {
   return null
 }
 
+/** Corre la imagen hacia arriba cuando los volantes tapan la parte de abajo. */
+function Encuadre({ tapa }: { tapa: number }) {
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
+  const size = useThree((s) => s.size)
+  useEffect(() => {
+    if (tapa > 0) camera.setViewOffset(size.width, size.height, 0, tapa / 2, size.width, size.height)
+    else camera.clearViewOffset()
+  }, [camera, size, tapa])
+  return null
+}
+
 /** Luz principal: la sombra cubre sólo la zona de trabajo, así sale nítida sin gastar de más. */
 function Sol() {
   const ref = useRef<THREE.DirectionalLight>(null)
@@ -574,7 +585,7 @@ function Sol() {
   return <directionalLight ref={ref} position={[3, 9, 6]} intensity={1.6} color="#fff4e4" castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} />
 }
 
-export const TornoScene = memo(function TornoScene({ sim, view, viewNonce, vibra, barra }: { sim: LatheSim; view: CamView; viewNonce: number; vibra: boolean; barra: number }) {
+export const TornoScene = memo(function TornoScene({ sim, view, viewNonce, vibra, tapa, barra }: { sim: LatheSim; view: CamView; viewNonce: number; vibra: boolean; tapa: number; barra: number }) {
   const v = VIEWS.operador
   // en computadoras lentas se bajan sombras y resolución (la simulación es la misma)
   const [level, setLevel] = useState(0)
@@ -590,6 +601,7 @@ export const TornoScene = memo(function TornoScene({ sim, view, viewNonce, vibra
       <fog attach="fog" args={['#9aa3ab', 14, 44]} />
       <hemisphereLight args={['#f0f5fb', '#4a4640', 0.25]} />
       <Sol />
+      <Encuadre tapa={tapa} />
       <Preparar lenta={level > 0} />
       <directionalLight position={[-5, 4, -3]} intensity={0.45} color="#a9c4ff" />
       <group scale={S}>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { FEEDS, LatheSim, MATERIALS, MISSIONS, SPEEDS, STOCK_L, STOCK_R, TAIL_TOOLS, WHEELS, checkMission, type Check, type Axis, type Incident, type MaterialId, type Mission } from './engine'
 import { TornoScene, type CamView } from './TornoScene'
 import { BotonTuerca, PanelCharriot, PanelContrapunta, PanelRosca, PanelTorreta, useWatch } from './Paneles'
@@ -71,6 +71,22 @@ export function TornoSim() {
   const [missionId, setMissionId] = useState<string>(MISSIONS[0].id)
   const [freeMat, setFreeMat] = useState<MaterialId>('acero')
   const [freeD, setFreeD] = useState(2 * STOCK_R)
+  // en pantallas grandes los volantes van sobre la imagen: la cámara centra la pieza en la parte que queda libre
+  const dock = useRef<HTMLDivElement>(null)
+  const [tapa, setTapa] = useState(0)
+  useLayoutEffect(() => {
+    const el = dock.current
+    if (!el) return
+    const medir = () => setTapa(getComputedStyle(el).position === 'absolute' ? el.offsetHeight + 8 : 0)
+    medir()
+    const ro = new ResizeObserver(medir)
+    ro.observe(el)
+    window.addEventListener('resize', medir)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', medir)
+    }
+  }, [])
   const [view, setView] = useState<CamView>('operador')
   const [viewNonce, setViewNonce] = useState(0)
   const [jog, setJog] = useState<JogMode>('normal')
@@ -238,6 +254,7 @@ export function TornoSim() {
   return (
     <div className={'ts' + (guia ? ' con-guia' : '')}>
       <div className="ts-top">
+        <h1 className="ts-title">⚙️ Simulador de torno paralelo</h1>
         <label className="field inline">
           <span className="field-label">Trabajo</span>
           <select className="input" value={missionId} onChange={(e) => setMissionId(e.target.value)}>
@@ -274,7 +291,12 @@ export function TornoSim() {
         <button className="btn small ghost" data-guia="nueva" onClick={nueva}>
           ↺ Pieza nueva
         </button>
-        <span className="grow" />
+      </div>
+
+      <div className="ts-main">
+        <div className="ts-work">
+        <div className="ts-vista" style={{ '--tapa': `${tapa}px` } as CSSProperties}>
+        <div className="ts-camara">
         <button className="btn small ghost" onClick={cambiarSonido} aria-pressed={sonidoOn}>
           {sonidoOn ? '🔊 Sonido' : '🔇 Sin sonido'}
         </button>
@@ -285,12 +307,9 @@ export function TornoSim() {
             </button>
           ))}
         </div>
-      </div>
-
-      <div className="ts-main">
-        <div className="ts-work">
+        </div>
         <div className="ts-stage">
-          <TornoScene sim={sim} view={view} viewNonce={viewNonce} vibra={vibraOn} barra={mission ? (mission.stockD ?? 2 * STOCK_R) / 2 : freeD / 2} />
+          <TornoScene sim={sim} view={view} viewNonce={viewNonce} vibra={vibraOn} tapa={tapa} barra={mission ? (mission.stockD ?? 2 * STOCK_R) / 2 : freeD / 2} />
           <Hud sim={sim} />
           {sim.thrown && (
             <div className="ts-alert">
@@ -308,7 +327,7 @@ export function TornoSim() {
           )}
         </div>
 
-        <div className="ts-dock">
+        <div className="ts-dock" ref={dock}>
           <div className="ts-tools">
             <button data-guia="arrancar" className={'btn small ' + (sim.dir === 0 ? 'ghost' : 'danger')} onClick={() => sim.setDir(sim.dir === 0 ? 1 : 0)}>
               {sim.dir === 0 ? '▶ Arrancar' : '■ Frenar'}
@@ -369,6 +388,8 @@ export function TornoSim() {
               <Volante key="c" sim={sim} axis="c" title="Charriot" sub={showReal ? 'recorrido' : 'nonio'} minus={<>◀<span> al plato</span></>} plus={<>▶<span> afuera</span></>} notchDivs={NOTCH[jog]} showReal={showReal} onHold={hold} />
             )}
           </div>
+        </div>
+        </div>
           <div className="ts-dock-foot">
             <label className="ts-check small">
               <input type="checkbox" checked={vibraOn} onChange={(e) => (setVibraOn(e.target.checked), guardar('torno-sim-vibracion', e.target.checked))} /> Sentir la vibración en la imagen
@@ -378,91 +399,6 @@ export function TornoSim() {
             </label>
             <p className="ts-keys">Arrastrá un volante para girarlo · Flechas o WASD: carros · Q y E: charriot o contrapunta · Shift: rápido · Alt: fino · Ruedita: divisiones</p>
           </div>
-        </div>
-        </div>
-
-        <aside className="ts-side">
-          {mission ? (
-            <>
-              <h3>{mission.name}</h3>
-              <p className="ts-desc">
-                {mission.desc} Material: <strong>{MATERIALS[mission.material].name}</strong>.
-              </p>
-              {mission.id === 'refrentado' && !guia && (
-                <button className="btn ts-guiame" onClick={() => (nueva(), setGuia(1))}>
-                  🎓 Guiame paso a paso
-                </button>
-              )}
-              <Plano sim={sim} mission={mission} />
-              <details className="ts-tips">
-                <summary>Cómo hacerlo</summary>
-                <ol>
-                  {mission.tips.map((t) => (
-                    <li key={t}>{t}</li>
-                  ))}
-                </ol>
-              </details>
-              <button className="btn primary" data-guia="entregar" onClick={deliver}>
-                Entregar la pieza
-              </button>
-              {result && (
-                <div className="ts-result">
-                  <div className="ts-score">{result.score} / 100</div>
-                  <p className="ts-desc">
-                    {result.checks.filter((c) => c.dim && c.ok).length} de {result.checks.filter((c) => c.dim).length} medidas del plano están bien.
-                  </p>
-                  <table>
-                    <tbody>
-                      {result.checks.map((c) => (
-                        <tr key={c.label} className={c.ok ? 'ok' : 'bad'}>
-                          <td>{c.ok ? '✔' : '✘'}</td>
-                          <td>
-                            <strong>{c.label}</strong>
-                            <br />
-                            pedido {c.want} · medido {c.got}
-                            {c.hint && <em>{c.hint}</em>}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </>
-          ) : (
-            <>
-              <h3>Práctica libre</h3>
-              <p className="ts-desc">Barra de Ø{freeD} × {STOCK_L} mm. Probá refrentar, cilindrar, hacer escalones, conos, ranuras, roscas y agujeros.</p>
-              <Plano sim={sim} mission={null} />
-            </>
-          )}
-
-          <div className="ts-measure" data-guia="calibre">
-            <h4>📏 Calibre</h4>
-            {sim.running ? (
-              <p className="hint">Para medir, pará el torno. Nunca se mide con la pieza girando.</p>
-            ) : (
-              <>
-                <label className="field">
-                  <span className="field-label">Medir a {fmt(measureAt, 1)} mm de la punta</span>
-                  <input type="range" min={0.5} max={Math.max(1, L - 0.5)} step={0.5} value={Math.min(measureAt, Math.max(1, L - 0.5))} onChange={(e) => setMeasureAt(Number(e.target.value))} />
-                </label>
-                <div className="ts-measures">
-                  <span>
-                    Ø <strong>{fmt(Math.round(sim.diameterAt(L - measureAt) / 0.02) * 0.02, 2)}</strong> mm
-                  </span>
-                  <span>
-                    Largo <strong>{fmt(Math.round(sim.largo() / 0.02) * 0.02, 2)}</strong> mm
-                  </span>
-                </div>
-              </>
-            )}
-          </div>
-        </aside>
-      </div>
-
-      {guia > 0 && <Guia key={guia} sim={sim} entregada={!!result} onSalir={() => setGuia(0)} />}
-
       {/* tablero de mandos */}
       <div className="ts-panel">
         <section className="ts-box">
@@ -556,6 +492,91 @@ export function TornoSim() {
           )}
         </section>
       </div>
+        </div>
+
+        <div className="ts-lado">
+      {guia > 0 && <Guia key={guia} sim={sim} entregada={!!result} onSalir={() => setGuia(0)} />}
+        <aside className="ts-side">
+          {mission ? (
+            <>
+              <h3>{mission.name}</h3>
+              <p className="ts-desc">
+                {mission.desc} Material: <strong>{MATERIALS[mission.material].name}</strong>.
+              </p>
+              {mission.id === 'refrentado' && !guia && (
+                <button className="btn ts-guiame" onClick={() => (nueva(), setGuia(1))}>
+                  🎓 Guiame paso a paso
+                </button>
+              )}
+              <Plano sim={sim} mission={mission} />
+              <details className="ts-tips">
+                <summary>Cómo hacerlo</summary>
+                <ol>
+                  {mission.tips.map((t) => (
+                    <li key={t}>{t}</li>
+                  ))}
+                </ol>
+              </details>
+              <button className="btn primary" data-guia="entregar" onClick={deliver}>
+                Entregar la pieza
+              </button>
+              {result && (
+                <div className="ts-result">
+                  <div className="ts-score">{result.score} / 100</div>
+                  <p className="ts-desc">
+                    {result.checks.filter((c) => c.dim && c.ok).length} de {result.checks.filter((c) => c.dim).length} medidas del plano están bien.
+                  </p>
+                  <table>
+                    <tbody>
+                      {result.checks.map((c) => (
+                        <tr key={c.label} className={c.ok ? 'ok' : 'bad'}>
+                          <td>{c.ok ? '✔' : '✘'}</td>
+                          <td>
+                            <strong>{c.label}</strong>
+                            <br />
+                            pedido {c.want} · medido {c.got}
+                            {c.hint && <em>{c.hint}</em>}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <h3>Práctica libre</h3>
+              <p className="ts-desc">Barra de Ø{freeD} × {STOCK_L} mm. Probá refrentar, cilindrar, hacer escalones, conos, ranuras, roscas y agujeros.</p>
+              <Plano sim={sim} mission={null} />
+            </>
+          )}
+
+          <div className="ts-measure" data-guia="calibre">
+            <h4>📏 Calibre</h4>
+            {sim.running ? (
+              <p className="hint">Para medir, pará el torno. Nunca se mide con la pieza girando.</p>
+            ) : (
+              <>
+                <label className="field">
+                  <span className="field-label">Medir a {fmt(measureAt, 1)} mm de la punta</span>
+                  <input type="range" min={0.5} max={Math.max(1, L - 0.5)} step={0.5} value={Math.min(measureAt, Math.max(1, L - 0.5))} onChange={(e) => setMeasureAt(Number(e.target.value))} />
+                </label>
+                <div className="ts-measures">
+                  <span>
+                    Ø <strong>{fmt(Math.round(sim.diameterAt(L - measureAt) / 0.02) * 0.02, 2)}</strong> mm
+                  </span>
+                  <span>
+                    Largo <strong>{fmt(Math.round(sim.largo() / 0.02) * 0.02, 2)}</strong> mm
+                  </span>
+                </div>
+              </>
+            )}
+          </div>
+        </aside>
+        </div>
+      </div>
+
     </div>
   )
 }

@@ -4,7 +4,7 @@ import { PASOS, problema } from './pasosGuia'
 
 const buscar = (donde: string) => document.querySelector<HTMLElement>(`[data-guia="${donde}"]`)
 
-/** Tarjeta fija abajo con el paso y una flecha que señala el mando. No hay botón de "siguiente": avanza al hacerlo. */
+/** Tarjeta (al costado en la compu, fija abajo en el celular) con el paso y una flecha que señala el mando. No hay botón de "siguiente": avanza al hacerlo. */
 export function Guia({ sim, entregada, onSalir }: { sim: LatheSim; entregada: boolean; onSalir: () => void }) {
   const [paso, setPaso] = useState(0)
   const [medida, setMedida] = useState('')
@@ -37,8 +37,20 @@ export function Guia({ sim, entregada, onSalir }: { sim: LatheSim; entregada: bo
     // en el celular el torno queda fijo arriba y esta tarjeta abajo: el mando tiene que caer en el medio
     const r = el.getBoundingClientRect()
     const escena = document.querySelector('.ts-stage')
-    const fijo = escena && getComputedStyle(escena).position === 'sticky' ? escena.getBoundingClientRect().height : 70
-    const abajo = window.innerHeight - (caja.current?.offsetHeight ?? 0) - 12
+    const c = caja.current
+    if (!c) return
+    const alPie = getComputedStyle(c).position === 'fixed'
+    // los volantes van sobre la escena: se muestra entera, así se ve lo que hace la cuchilla
+    const vista = el.closest('.ts-vista')
+    if (!alPie && vista) {
+      const v = vista.getBoundingClientRect()
+      if (v.top < 60 || v.bottom > window.innerHeight) window.scrollBy({ top: v.top - 66, behavior: suave ? 'smooth' : 'auto' })
+      return
+    }
+    // al costado, la tarjeta puede quedar encima de lo que está en su misma columna
+    const debajo = !alPie && !!c.parentElement?.contains(el)
+    const fijo = debajo ? 66 + c.offsetHeight : escena && getComputedStyle(escena).position === 'sticky' ? escena.getBoundingClientRect().height : 70
+    const abajo = window.innerHeight - (alPie ? c.offsetHeight : 0) - 12
     if (r.top < fijo + 40 || r.bottom > abajo) {
       const centro = (fijo + 40 + abajo) / 2
       window.scrollBy({ top: r.top + Math.min(r.height, abajo - fijo) / 2 - centro, behavior: suave ? 'smooth' : 'auto' })
