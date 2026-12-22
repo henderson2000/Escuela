@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "build:sim": "tsc -b && vite build --config vite.sim.config.ts",
+    "test:sim": "node --test test/torno.test.mjs",
     "dev:sim": "vite --config vite.sim.config.ts"
   },
   "dependencies": {

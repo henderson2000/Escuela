@@ -126,7 +126,7 @@ export function TornoSim() {
 
   const wheel = (axis: 'x' | 'r') => (e: React.WheelEvent) => {
     const notch = Math.sign(e.deltaY) * (axis === 'x' ? 0.5 : 0.05)
-    sim.nudge(axis, axis === 'x' ? -notch : notch)
+    sim.turn(axis, axis === 'x' ? -notch : notch)
   }
 
   return (

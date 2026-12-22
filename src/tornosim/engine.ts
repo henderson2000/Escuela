@@ -14,6 +14,19 @@ export const CHUCK_R = 62 // radio hasta donde llegan plato y garras
 export const SPEEDS = [45, 70, 110, 180, 280, 450, 710, 1120, 1800]
 export const FEEDS = [0.05, 0.1, 0.15, 0.2, 0.3]
 
+/** volantes: cuánto avanza cada uno por vuelta y en cuántas divisiones está grabado su nonio */
+export type Axis = 'x' | 'r' | 'c'
+export const WHEELS: Record<Axis, { perTurn: number; divs: number; diameter: boolean; max: number }> = {
+  // longitudinal: 20 mm por vuelta, 200 divisiones de 0,1 mm
+  x: { perTurn: 20, divs: 200, diameter: false, max: 60 },
+  // transversal: 2 mm de avance (4 mm en diámetro) por vuelta, 200 divisiones de 0,02 mm en diámetro
+  r: { perTurn: 2, divs: 200, diameter: true, max: 16 },
+  // charriot: 2 mm por vuelta, 100 divisiones de 0,02 mm
+  c: { perTurn: 2, divs: 100, diameter: false, max: 12 },
+}
+export const COMP_MAX = 60 // recorrido del charriot (mm)
+const COMP_START = 20
+
 export type MaterialId = 'acero' | 'aluminio' | 'bronce'
 export const MATERIALS: Record<MaterialId, { name: string; vc: number; maxDepth: number; color: string; scale: string }> = {
   acero: { name: 'Acero SAE 1010', vc: 25, maxDepth: 2, color: '#c7ced6', scale: '#5d6670' },
@@ -59,6 +72,12 @@ export class LatheSim {
   rad = 30 // radio de la punta de la herramienta
   jogX = 0 // velocidad pedida con el volante (mm/s)
   jogR = 0
+  jogC = 0
+  /** charriot: cuánto está corrido hacia el plato y cuántos grados está girado */
+  comp = COMP_START
+  compAngle = 0
+  /** lo que se giró en cada volante y todavía no se movió (mm) */
+  private pending: Record<Axis, number> = { x: 0, r: 0, c: 0 }
   feedIdx = 1
   autoX: Dir = 0 // avance automático longitudinal (-1 hacia el plato)
   autoR: Dir = 0 // avance automático transversal (-1 hacia el centro)
@@ -71,11 +90,14 @@ export class LatheSim {
   depth = 0
   feedRev = 0
   cutting = false
+  /** cuánto falta (s) para dar por terminado el corte: el perfil se corta de a una celda por vez */
+  private cutHold = 0
   touched = false
 
   // nonios: lo que se resta para mostrar (poner a cero)
-  zeroX = 0
+  zeroX = COMP_START
   zeroD = 0
+  zeroC = COMP_START
 
   safety: SafetyState = { anteojos: false, llave: true, ajustada: false, proteccion: false }
   incidents: Incident[] = []
@@ -93,6 +115,18 @@ export class LatheSim {
   }
   get running() {
     return this.rpm > 1
+  }
+  /** posición de cada carro (la punta depende de los dos carros y del charriot) */
+  get carX() {
+    return this.x + this.comp * Math.cos((this.compAngle * Math.PI) / 180)
+  }
+  get crossR() {
+    return this.rad - this.comp * Math.sin((this.compAngle * Math.PI) / 180)
+  }
+  /** vueltas que lleva dadas cada volante (sirve para dibujarlo) */
+  turns(axis: Axis) {
+    const pos = axis === 'x' ? this.carX : axis === 'r' ? this.crossR : this.comp
+    return pos / WHEELS[axis].perTurn
   }
   get mat() {
     return MATERIALS[this.material]
@@ -129,6 +163,14 @@ export class LatheSim {
     this.time = 0
     this.x = 110
     this.rad = 30
+    this.comp = COMP_START
+    this.compAngle = 0
+    this.zeroX = COMP_START
+    this.zeroD = 0
+    this.zeroC = COMP_START
+    this.dropPending()
+    this.cutHold = 0
+    this.cutting = false
     this.autoX = 0
     this.autoR = 0
     this.power = false
@@ -195,6 +237,7 @@ export class LatheSim {
       this.dir = 0
       this.autoX = 0
       this.autoR = 0
+      this.dropPending()
     }
   }
 
@@ -217,9 +260,24 @@ export class LatheSim {
     this.safety[k] = v
   }
 
-  /** mueve los carros un paso fijo (como dar un toque al volante) */
-  nudge(axis: 'x' | 'r', mm: number) {
-    this.moveTo(axis === 'x' ? this.x + mm : this.x, axis === 'r' ? this.rad + mm : this.rad, 0.05)
+  /** gira un volante: mm de avance de ese carro (se mueve de a poco en step, como en la máquina) */
+  turn(axis: Axis, mm: number) {
+    this.pending[axis] += mm
+  }
+  private dropPending() {
+    this.pending.x = 0
+    this.pending.r = 0
+    this.pending.c = 0
+  }
+  /** velocidad (mm/s reales) con la que se consume lo girado en un volante */
+  private handSpeed(axis: Axis, realDt: number) {
+    const p = this.pending[axis]
+    if (p === 0) return 0
+    const max = WHEELS[axis].max
+    const v = Math.abs(p) < 0.004 ? p / realDt : p / Math.max(0.05, realDt)
+    const lim = Math.max(-max, Math.min(max, v))
+    this.pending[axis] = Math.abs(p - lim * realDt) < 1e-9 ? 0 : p - lim * realDt
+    return lim
   }
 
   /* ---- paso de simulación */
@@ -242,29 +300,50 @@ export class LatheSim {
     const feed = FEEDS[this.feedIdx]
     const autoSpeed = (feed * this.rpm) / 60 // mm/s
     // los volantes se mueven en tiempo real aunque se acelere la simulación
-    const vx = this.jogX / this.timeScale + this.autoX * autoSpeed
-    const vr = this.jogR / this.timeScale + this.autoR * autoSpeed * 0.5
+    const realDt = dt / this.timeScale
+    let vc = (this.jogC + this.handSpeed('c', realDt)) / this.timeScale
+    const newComp = Math.max(0, Math.min(COMP_MAX, this.comp + vc * dt))
+    vc = (newComp - this.comp) / dt
+    const ang = (this.compAngle * Math.PI) / 180
+    const vx = (this.jogX + this.handSpeed('x', realDt)) / this.timeScale + this.autoX * autoSpeed - vc * Math.cos(ang)
+    const vr = (this.jogR + this.handSpeed('r', realDt)) / this.timeScale + this.autoR * autoSpeed * 0.5 + vc * Math.sin(ang)
     this.feedRev = this.rpm > 1 ? (Math.abs(vx) + Math.abs(vr)) / (this.rpm / 60) : 0
 
     // se mueve en pasos chicos para que el corte no "salte" material
     const dx = vx * dt
     const dr = vr * dt
     const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dr)) / 0.1))
-    this.cutting = false
+    let cut = false
     for (let k = 0; k < n; k++) {
-      if (!this.moveTo(this.x + dx / n, this.rad + dr / n, dt / n)) break
+      if (!this.moveTo(this.x + dx / n, this.rad + dr / n)) {
+        this.dropPending()
+        break
+      }
+      this.comp += (vc * dt) / n
+      cut ||= this.chips > 0
     }
+    const speed = Math.hypot(vx, vr)
+    if (cut) this.cutHold = speed > 0 ? (1.5 * STEP) / speed : 0
+    else this.cutHold = speed > 0 ? this.cutHold - dt : 0
+    this.cutting = cut || this.cutHold > 0
 
     // calor de la cuchilla
     if (this.cutting) {
       const rec = this.recommendedRpm(2 * this.rad + 2 * this.depth)
       const ratio = this.rpm / rec
-      const heatIn = Math.max(0, ratio - 1.3) * 60 + Math.max(0, this.depth - this.mat.maxDepth * 0.7) * 10
-      this.heat = Math.min(100, this.heat + heatIn * dt)
-      this.wear = Math.min(100, this.wear + (0.4 + Math.max(0, ratio - 1.3) * 8) * dt)
+      const heatIn = Math.max(0, ratio - 1.3) * 14 + Math.max(0, this.depth - this.mat.maxDepth * 0.8) * 5
+      this.heat = Math.max(0, Math.min(100, this.heat + (heatIn - 2) * dt))
+      const before = this.wear
+      if (before < 100) this.wear = Math.min(99, before + (0.04 + Math.max(0, ratio - 1.3)) * dt)
+      if (before <= 70 && this.wear > 70) this.log('aviso', 'La cuchilla está perdiendo el filo: el corte va a salir rayado. Pará el torno y cambiala.', 'gastada', 0)
       if (ratio > 1.6) this.log('aviso', `Muchas vueltas para este diámetro: la cuchilla se recalienta. Para Ø${(2 * this.rad).toFixed(0)} conviene ≈ ${Math.round(rec)} rpm.`, 'rpm-alta', 6000)
-      if (ratio < 0.35) this.log('aviso', 'Muy pocas vueltas: el corte sale feo. Subí la velocidad.', 'rpm-baja', 6000)
-      if (this.heat >= 100) {
+      // cerca del centro ninguna máquina llega a las rpm ideales: ahí no se reta al alumno
+      if (this.rpm / Math.min(rec, SPEEDS[SPEEDS.length - 1]) < 0.35 && 2 * this.rad > 16) this.log('aviso', 'Muy pocas vueltas: el corte sale feo. Subí la velocidad.', 'rpm-baja', 6000)
+      if (this.heat > 60 && this.timeScale > 1) {
+        this.timeScale = 1
+        this.log('aviso', '¡La cuchilla está muy caliente! Volví el tiempo a ×1 para que puedas reaccionar: bajá las rpm o desembragá.', 'caliente', 0)
+      }
+      if (this.heat >= 100 && this.wear < 100) {
         this.wear = 100
         this.log('rotura', 'La cuchilla se quemó (perdió el filo por el calor). Bajá las rpm y cambiá la herramienta.', 'quemada', 0)
       }
@@ -277,7 +356,7 @@ export class LatheSim {
    * Lleva la punta a (nx, nr). Si encuentra material, lo corta (o choca).
    * Devuelve false si el movimiento se frenó.
    */
-  private moveTo(nx: number, nr: number, dt: number): boolean {
+  private moveTo(nx: number, nr: number): boolean {
     nx = Math.max(-25, Math.min(260, nx))
     nr = Math.max(-2, Math.min(90, nr))
 
@@ -299,7 +378,7 @@ export class LatheSim {
     const i0 = Math.max(0, Math.ceil(nx / STEP))
     const i1 = Math.min(N - 1, Math.floor((nx + TOOL_W) / STEP))
     let maxDepth = 0
-    for (let i = i0; i <= i1; i++) maxDepth = Math.max(maxDepth, this.r[i] - nr)
+    for (let i = i0; i <= i1; i++) if (this.r[i] > 0) maxDepth = Math.max(maxDepth, this.r[i] - Math.max(nr, 0))
     if (maxDepth <= 0 || this.thrown) {
       this.x = nx
       this.rad = nr
@@ -346,7 +425,7 @@ export class LatheSim {
     // terminación según avance por vuelta
     const fin = this.feedRev <= 0.12 ? 1 : this.feedRev <= 0.3 ? 2 : 3
     for (let i = i0; i <= i1; i++) {
-      if (this.r[i] > nr) {
+      if (this.r[i] > 0 && this.r[i] > nr) {
         this.r[i] = Math.max(0, nr)
         this.finish[i] = this.wear > 70 ? 3 : fin
         this.chips++
@@ -360,11 +439,9 @@ export class LatheSim {
       }
     }
     this.depth = depthCut
-    this.cutting = true
     this.version++
     this.x = nx
     this.rad = nr
-    void dt
     return true
   }
 }
@@ -415,7 +492,7 @@ export const MISSIONS: Mission[] = [
       'Hay que sacar 3 mm por lado: hacelo en dos pasadas de desbaste y una de terminación.',
       'Rozá el diámetro, poné el nonio transversal en cero y entrá la profundidad.',
       'Con el avance automático hacia el plato, desembragá a 45 mm de la punta (mirá el nonio longitudinal).',
-      'Para la última pasada usá un avance fino (0,05 o 0,1 mm/vuelta) y más rpm.',
+      'Para la última pasada usá un avance fino (0,05 o 0,1 mm/vuelta) y no te pases de las rpm recomendadas: el acero quema la cuchilla.',
     ],
   },
   {
@@ -502,7 +579,7 @@ export function checkMission(sim: LatheSim, m: Mission): { checks: Check[]; scor
   let bad = 0
   let total = 0
   for (let i = 0; i < N; i++)
-    if (sim.finish[i]) {
+    if (sim.finish[i] && sim.r[i] > 0) {
       total++
       if (sim.finish[i] === 3) bad++
     }
