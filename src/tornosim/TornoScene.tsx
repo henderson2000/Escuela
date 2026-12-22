@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import { LocalEnvironment } from '../three/Viewer'
-import { CHUCK_R, MATERIALS, N, STEP, STOCK_L, STOCK_R, TOOL_W, type LatheSim } from './engine'
+import { CHUCK_R, MATERIALS, N, STEP, STOCK_L, STOCK_R, TOOL_W, type Axis, type LatheSim } from './engine'
 
 const S = 0.01 // milímetros → unidades de la escena
 const GREEN = '#4c6b5c'
@@ -13,7 +13,7 @@ const DARK = '#2b3138'
 export type CamView = 'operador' | 'arriba' | 'detalle'
 
 const VIEWS: Record<CamView, { pos: [number, number, number]; target: [number, number, number] }> = {
-  operador: { pos: [90, 300, 600], target: [50, -20, 20] },
+  operador: { pos: [95, 225, 455], target: [70, -42, 20] },
   arriba: { pos: [60, 620, 60], target: [60, 0, 20] },
   detalle: { pos: [55, 165, 75], target: [0, 0, 0] }, // se corre a la herramienta
 }
@@ -53,54 +53,102 @@ function buildProfile(sim: LatheSim) {
   return { pts, fin }
 }
 
+const SEG = 48
+const MAX_PTS = 2 * N + 12
+const COS = Array.from({ length: SEG + 1 }, (_, j) => Math.cos((j / SEG) * 2 * Math.PI))
+const SIN = Array.from({ length: SEG + 1 }, (_, j) => Math.sin((j / SEG) * 2 * Math.PI))
+
+/**
+ * La pieza se dibuja siempre sobre los mismos buffers: cada tramo del perfil son dos aros de vértices. Al cortar
+ * sólo se reescribe lo que se usa, sin crear geometrías nuevas (en las compus lentas eso trababa la imagen).
+ */
 function Workpiece({ sim }: { sim: LatheSim }) {
-  const mesh = useRef<THREE.Mesh>(null)
   const spin = useRef<THREE.Group>(null)
   const ver = useRef(-1)
-  const geom = useRef<THREE.BufferGeometry | null>(null)
-  const SEG = 40
+  const geom = useMemo(() => {
+    const g = new THREE.BufferGeometry()
+    const verts = 2 * MAX_PTS * (SEG + 1)
+    for (const name of ['position', 'normal', 'color']) {
+      const at = new THREE.BufferAttribute(new Float32Array(verts * 3), 3)
+      at.setUsage(THREE.DynamicDrawUsage)
+      g.setAttribute(name, at)
+    }
+    const idx = new Uint32Array(MAX_PTS * SEG * 6)
+    let k = 0
+    for (let s = 0; s < MAX_PTS; s++)
+      for (let j = 0; j < SEG; j++) {
+        const a = 2 * s * (SEG + 1) + j
+        const b = a + SEG + 1
+        idx[k++] = a
+        idx[k++] = a + 1
+        idx[k++] = b
+        idx[k++] = b
+        idx[k++] = a + 1
+        idx[k++] = b + 1
+      }
+    g.setIndex(new THREE.BufferAttribute(idx, 1))
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(STOCK_L / 2, 0, 0), STOCK_L)
+    return g
+  }, [])
+  useEffect(() => () => geom.dispose(), [geom])
 
   useFrame(() => {
     if (spin.current) {
       spin.current.rotation.x = sim.angle
       spin.current.visible = !sim.thrown
     }
-    if (ver.current === sim.version || !mesh.current) return
+    if (ver.current === sim.version) return
     ver.current = sim.version
     const { pts, fin } = buildProfile(sim)
-    const g = new THREE.LatheGeometry(pts, SEG)
     const mat = MATERIALS[sim.material]
     const cut = new THREE.Color(mat.color)
     const rough = new THREE.Color(mat.color).lerp(new THREE.Color('#6b7280'), 0.35)
     const scale = new THREE.Color(mat.scale)
-    const colors = new Float32Array(g.attributes.position.count * 3)
-    const np = pts.length
-    for (let j = 0; j <= SEG; j++) {
-      for (let i = 0; i < np; i++) {
-        const f = fin[i]
-        let c = f === 0 ? scale : f === 3 ? rough : cut
-        // una franja para que se note el giro
-        if (j % 10 === 0 && f === 0) c = c.clone().multiplyScalar(0.7)
-        const k = (j * np + i) * 3
-        colors[k] = c.r
-        colors[k + 1] = c.g
-        colors[k + 2] = c.b
-      }
+    const pos = geom.attributes.position as THREE.BufferAttribute
+    const nor = geom.attributes.normal as THREE.BufferAttribute
+    const col = geom.attributes.color as THREE.BufferAttribute
+    const P = pos.array as Float32Array
+    const Q = nor.array as Float32Array
+    const C = col.array as Float32Array
+    const segs = Math.min(MAX_PTS, pts.length - 1)
+    let k = 0
+    for (let s = 0; s < segs; s++) {
+      const a = pts[s]
+      const b = pts[s + 1]
+      // pts guarda (radio, x): la normal del tramo apunta hacia afuera de la pieza
+      const len = Math.hypot(b.x - a.x, b.y - a.y) || 1
+      const nr = (b.y - a.y) / len
+      const nx = -(b.x - a.x) / len
+      const f = fin[s + 1] || fin[s]
+      const c = f === 0 ? scale : f === 3 ? rough : cut
+      for (const p of [a, b])
+        for (let j = 0; j <= SEG; j++) {
+          const m = f === 0 && j % 12 === 0 ? 0.7 : 1 // unas franjas para que se note el giro
+          P[k] = p.y
+          P[k + 1] = p.x * COS[j]
+          P[k + 2] = p.x * SIN[j]
+          Q[k] = nx
+          Q[k + 1] = nr * COS[j]
+          Q[k + 2] = nr * SIN[j]
+          C[k] = c.r * m
+          C[k + 1] = c.g * m
+          C[k + 2] = c.b * m
+          k += 3
+        }
     }
-    g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
-    geom.current?.dispose()
-    geom.current = g
-    mesh.current.geometry = g
+    for (const at of [pos, nor, col]) {
+      at.clearUpdateRanges()
+      at.addUpdateRange(0, k)
+      at.needsUpdate = true
+    }
+    geom.setDrawRange(0, segs * SEG * 6)
   })
-  useEffect(() => () => geom.current?.dispose(), [])
 
   return (
     <group ref={spin}>
-      <group rotation={[0, 0, -Math.PI / 2]}>
-        <mesh ref={mesh} castShadow>
-          <meshStandardMaterial vertexColors metalness={0.75} roughness={0.32} side={THREE.DoubleSide} />
-        </mesh>
-      </group>
+      <mesh geometry={geom} castShadow>
+        <meshStandardMaterial vertexColors metalness={0.75} roughness={0.32} side={THREE.DoubleSide} />
+      </mesh>
     </group>
   )
 }
@@ -220,13 +268,42 @@ function Machine() {
   )
 }
 
+/** corrimiento del charriot con el que arranca la máquina: ahí la torreta queda centrada sobre el carro */
+const REST = 20
+
+/** volante de la máquina: gira con el carro que mueve */
+function HandWheel({ sim, axis, r }: { sim: LatheSim; axis: Axis; r: number }) {
+  const g = useRef<THREE.Group>(null)
+  useFrame(() => {
+    if (g.current) g.current.rotation.z = (axis === 'r' ? 1 : -1) * sim.turns(axis) * 2 * Math.PI
+  })
+  return (
+    <group ref={g}>
+      <mesh>
+        <torusGeometry args={[r, r * 0.12, 8, 28]} />
+        <meshStandardMaterial color="#b9c0c7" metalness={0.8} roughness={0.3} />
+      </mesh>
+      <mesh>
+        <boxGeometry args={[r * 2, r * 0.16, r * 0.14]} />
+        <meshStandardMaterial color="#8b939c" metalness={0.8} roughness={0.35} />
+      </mesh>
+      <mesh position={[r, 0, r * 0.45]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[r * 0.14, r * 0.14, r * 0.8, 10]} />
+        <meshStandardMaterial color="#15191e" roughness={0.5} />
+      </mesh>
+    </group>
+  )
+}
+
 function Carriage({ sim }: { sim: LatheSim }) {
   const saddle = useRef<THREE.Group>(null)
   const cross = useRef<THREE.Group>(null)
+  const top = useRef<THREE.Group>(null)
   const tip = useRef<THREE.MeshStandardMaterial>(null)
   useFrame(() => {
-    if (saddle.current) saddle.current.position.x = sim.x
-    if (cross.current) cross.current.position.z = sim.rad
+    if (saddle.current) saddle.current.position.x = sim.carX - REST
+    if (cross.current) cross.current.position.z = sim.crossR
+    if (top.current) top.current.position.set(sim.x - (sim.carX - REST), 0, sim.rad - sim.crossR)
     if (tip.current) {
       const h = sim.heat / 100
       tip.current.color.set(sim.broken ? '#3b3b3b' : '#d9dde2').lerp(new THREE.Color('#ff5a1f'), sim.broken ? 0 : h * 0.9)
@@ -245,16 +322,27 @@ function Carriage({ sim }: { sim: LatheSim }) {
         <boxGeometry args={[170, 110, 40]} />
         <meshStandardMaterial color={GREEN} roughness={0.6} />
       </mesh>
-      <mesh position={[0, -170, 205]} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[34, 4, 8, 32]} />
-        <meshStandardMaterial color="#b9c0c7" metalness={0.8} roughness={0.3} />
-      </mesh>
+      <group position={[0, -170, 206]}>
+        <HandWheel sim={sim} axis="x" r={34} />
+      </group>
       <group ref={cross}>
         {/* carro transversal */}
-        <mesh position={[20, -76, 70]} castShadow>
-          <boxGeometry args={[100, 32, 150]} />
+        <mesh position={[20, -84, 70]} castShadow>
+          <boxGeometry args={[100, 16, 150]} />
           <meshStandardMaterial color="#5c7a6b" roughness={0.55} />
         </mesh>
+        <group position={[20, -86, 158]}>
+          <HandWheel sim={sim} axis="r" r={20} />
+        </group>
+        <group ref={top}>
+        {/* charriot: corre sobre el transversal, con su volante a la derecha */}
+        <mesh position={[42, -68, 62]} castShadow>
+          <boxGeometry args={[120, 16, 54]} />
+          <meshStandardMaterial color="#6f8f7f" roughness={0.5} />
+        </mesh>
+        <group position={[112, -68, 62]} rotation={[0, Math.PI / 2, 0]}>
+          <HandWheel sim={sim} axis="c" r={15} />
+        </group>
         {/* torreta portaherramientas */}
         <mesh position={[22, -36, 62]} castShadow>
           <boxGeometry args={[58, 48, 58]} />
@@ -273,6 +361,7 @@ function Carriage({ sim }: { sim: LatheSim }) {
           <coneGeometry args={[6, 8, 4]} />
           <meshStandardMaterial ref={tip} color="#d9dde2" metalness={0.85} roughness={0.25} />
         </mesh>
+        </group>
       </group>
     </group>
   )
@@ -340,6 +429,26 @@ function Chips({ sim }: { sim: LatheSim }) {
   )
 }
 
+/** mide los cuadros por segundo y avisa si la computadora no llega */
+function Quality({ onSlow }: { onSlow: () => void }) {
+  const m = useRef({ skip: 1.5, t: 0, n: 0 })
+  useFrame((_, dt) => {
+    const s = m.current
+    if (dt > 0.7) return // pestaña en segundo plano
+    if (s.skip > 0) {
+      s.skip -= dt
+      return
+    }
+    s.t += dt
+    s.n++
+    if (s.t < 2) return
+    if (s.n / s.t < 50) onSlow()
+    s.t = 0
+    s.n = 0
+  })
+  return null
+}
+
 /** avanza la simulación en cada cuadro y mueve la cámara a la vista pedida */
 function Driver({ sim, view, viewNonce }: { sim: LatheSim; view: CamView; viewNonce: number }) {
   const controls = useThree((s) => s.controls) as unknown as OrbitControlsImpl | null
@@ -394,19 +503,21 @@ function Driver({ sim, view, viewNonce }: { sim: LatheSim; view: CamView; viewNo
   return null
 }
 
-export function TornoScene({ sim, view, viewNonce }: { sim: LatheSim; view: CamView; viewNonce: number }) {
+export const TornoScene = memo(function TornoScene({ sim, view, viewNonce }: { sim: LatheSim; view: CamView; viewNonce: number }) {
   const v = VIEWS.operador
+  // en computadoras lentas se bajan sombras y resolución (la simulación es la misma)
+  const [level, setLevel] = useState(0)
   return (
     <Canvas
-      shadows
-      dpr={[1, 1.75]}
+      shadows="percentage"
+      dpr={level === 0 ? [1, 1.75] : level === 1 ? 1 : 0.7}
       camera={{ position: v.pos.map((p) => p * S) as [number, number, number], fov: 40, near: 0.05, far: 60 }}
       gl={{ antialias: true }}
     >
       <color attach="background" args={['#0d141f']} />
       <LocalEnvironment />
       <hemisphereLight args={['#dfe9f5', '#2a2f36', 0.6]} />
-      <directionalLight position={[2, 5, 4]} intensity={1.6} castShadow shadow-mapSize={[1024, 1024]} />
+      <directionalLight position={[2, 5, 4]} intensity={1.6} castShadow={level === 0} shadow-mapSize={[1024, 1024]} />
       <group scale={S}>
         <Machine />
         <Chuck sim={sim} />
@@ -421,6 +532,7 @@ export function TornoScene({ sim, view, viewNonce }: { sim: LatheSim; view: CamV
       </group>
       <OrbitControls makeDefault target={v.target.map((p) => p * S) as [number, number, number]} minDistance={0.4} maxDistance={12} maxPolarAngle={Math.PI * 0.52} />
       <Driver sim={sim} view={view} viewNonce={viewNonce} />
+      {level < 2 && <Quality key={level} onSlow={() => setLevel((l) => l + 1)} />}
     </Canvas>
   )
-}
+})

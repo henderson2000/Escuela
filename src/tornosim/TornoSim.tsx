@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { FEEDS, LatheSim, MATERIALS, MISSIONS, SPEEDS, STOCK_L, STOCK_R, checkMission, targetDiameter, type Check, type MaterialId, type Mission } from './engine'
+import { FEEDS, LatheSim, MATERIALS, MISSIONS, SPEEDS, STOCK_L, STOCK_R, checkMission, targetDiameter, type Check, type Axis, type Incident, type MaterialId, type Mission } from './engine'
 import { TornoScene, type CamView } from './TornoScene'
+import { Volante } from './Volante'
 import './tornosim.css'
 
 const fmt = (v: number, d = 2) => v.toFixed(d).replace('.', ',')
@@ -17,6 +18,40 @@ function loadBest(): Record<string, number> {
 /** velocidad del volante (mm/s) según el modo elegido */
 const JOG = { rapido: 25, normal: 4, fino: 0.4 }
 type JogMode = keyof typeof JOG
+/** divisiones del nonio por cada toque de la ruedita */
+const NOTCH: Record<JogMode, number> = { fino: 1, normal: 5, rapido: 25 }
+
+/** resumen de lo que muestra el tablero: si no cambia, no hace falta redibujarlo */
+const digest = (s: LatheSim) =>
+  [
+    Math.round(s.rpm / 10), s.running, s.autoX, s.autoR, s.thrown, s.power, s.dir, s.speedIdx, s.emergency, s.feedIdx, s.timeScale, Math.round(s.heat),
+    Math.round(s.wear), s.broken, s.material, s.running ? 0 : s.version, Math.round(s.recommendedRpm() / 5), s.safety.anteojos, s.safety.llave,
+    s.safety.ajustada, s.safety.proteccion, s.incidents.length, s.incidents[s.incidents.length - 1]?.at,
+  ].join()
+
+/** redibuja sólo este componente cuando cambia lo que muestra */
+function useWatch(key: () => string, ms: number) {
+  const [, set] = useState('')
+  const k = useRef(key)
+  k.current = key
+  useEffect(() => {
+    const id = window.setInterval(() => set(k.current()), ms)
+    return () => window.clearInterval(id)
+  }, [ms])
+}
+
+/** carteles sobre el 3D */
+function Hud({ sim }: { sim: LatheSim }) {
+  useWatch(() => [Math.round(sim.rpm), sim.cutting, sim.depth.toFixed(2), sim.feedRev.toFixed(2), sim.autoX, sim.autoR].join(), 150)
+  return (
+    <div className="ts-hud">
+      <span className={'ts-pill' + (sim.running ? ' on' : '')}>{sim.running ? `⟳ ${Math.round(sim.rpm)} rpm` : 'Husillo parado'}</span>
+      {sim.cutting && <span className="ts-pill cut">Cortando · {fmt(sim.depth, 2)} mm · {fmt(sim.feedRev, 2)} mm/v</span>}
+      {sim.autoX !== 0 && <span className="ts-pill auto">Avance automático {sim.autoX < 0 ? '← plato' : '→'}</span>}
+      {sim.autoR !== 0 && <span className="ts-pill auto">Avance transversal {sim.autoR < 0 ? '↓ centro' : '↑'}</span>}
+    </div>
+  )
+}
 
 export function TornoSim() {
   const sim = useMemo(() => new LatheSim(), [])
@@ -30,7 +65,8 @@ export function TornoSim() {
   const [measureAt, setMeasureAt] = useState(20)
   const [result, setResult] = useState<{ checks: Check[]; score: number } | null>(null)
   const [best, setBest] = useState(loadBest)
-  const held = useRef<{ x: number; r: number }>({ x: 0, r: 0 })
+  const held = useRef<Record<Axis, number>>({ x: 0, r: 0, c: 0 })
+  const [toast, setToast] = useState<Incident | null>(null)
 
   const mission: Mission | null = MISSIONS.find((m) => m.id === missionId) ?? null
 
@@ -41,17 +77,36 @@ export function TornoSim() {
 
   // los indicadores se actualizan 10 veces por segundo
   useEffect(() => {
-    const id = window.setInterval(() => setTick((t) => t + 1), 100)
+    let last = ''
+    let seen: Incident | undefined = sim.incidents[sim.incidents.length - 1]
+    let hideAt = 0
+    const id = window.setInterval(() => {
+      const inc = sim.incidents[sim.incidents.length - 1]
+      if (inc !== seen) {
+        seen = inc
+        hideAt = performance.now() + 7000
+        setToast(inc ?? null)
+      } else if (hideAt && performance.now() > hideAt) {
+        hideAt = 0
+        setToast(null)
+      }
+      const d = digest(sim)
+      if (d !== last) {
+        last = d
+        setTick((t) => t + 1)
+      }
+    }, 100)
     return () => window.clearInterval(id)
-  }, [])
+  }, [sim])
 
   const applyJog = () => {
     sim.jogX = held.current.x * JOG[jog]
     sim.jogR = held.current.r * JOG[jog] * (jog === 'rapido' ? 0.6 : 0.5)
+    sim.jogC = held.current.c * JOG[jog] * 0.5
   }
   useEffect(applyJog, [jog]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const hold = (axis: 'x' | 'r', d: number) => {
+  const hold = (axis: Axis, d: number) => {
     held.current[axis] = d
     applyJog()
   }
@@ -65,6 +120,8 @@ export function TornoSim() {
       const r = (keys.has('arrowdown') || keys.has('s') ? 1 : 0) - (keys.has('arrowup') || keys.has('w') ? 1 : 0)
       sim.jogX = x * JOG[mode]
       sim.jogR = r * JOG[mode] * 0.5
+      const c = (keys.has('q') ? 1 : 0) - (keys.has('e') ? 1 : 0)
+      sim.jogC = c * JOG[mode] * 0.5
     }
     const isField = (e: KeyboardEvent) => {
       const t = (e.target as HTMLElement)?.tagName
@@ -73,7 +130,7 @@ export function TornoSim() {
     const down = (e: KeyboardEvent) => {
       if (isField(e)) return
       const k = e.key.toLowerCase()
-      if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's'].includes(k)) {
+      if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's', 'q', 'e'].includes(k)) {
         e.preventDefault()
         keys.add(k)
         update(e)
@@ -87,6 +144,7 @@ export function TornoSim() {
       keys.clear()
       sim.jogX = 0
       sim.jogR = 0
+      sim.jogC = 0
     }
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
@@ -101,8 +159,6 @@ export function TornoSim() {
   const rec = sim.recommendedRpm()
   const rpmSel = SPEEDS[sim.speedIdx]
   const L = sim.length()
-  const posX = showReal ? sim.x : sim.x - sim.zeroX
-  const posD = showReal ? 2 * sim.rad : 2 * sim.rad - sim.zeroD
   const last = sim.incidents.slice(-5).reverse()
 
   const deliver = () => {
@@ -122,11 +178,6 @@ export function TornoSim() {
         /* sin almacenamiento */
       }
     }
-  }
-
-  const wheel = (axis: 'x' | 'r') => (e: React.WheelEvent) => {
-    const notch = Math.sign(e.deltaY) * (axis === 'x' ? 0.5 : 0.05)
-    sim.turn(axis, axis === 'x' ? -notch : notch)
   }
 
   return (
@@ -170,14 +221,10 @@ export function TornoSim() {
       </div>
 
       <div className="ts-main">
+        <div className="ts-work">
         <div className="ts-stage">
           <TornoScene sim={sim} view={view} viewNonce={viewNonce} />
-          <div className="ts-hud">
-            <span className={'ts-pill' + (sim.running ? ' on' : '')}>{sim.running ? `⟳ ${Math.round(sim.rpm)} rpm` : 'Husillo parado'}</span>
-            {sim.cutting && <span className="ts-pill cut">Cortando · {fmt(sim.depth, 2)} mm · {fmt(sim.feedRev, 2)} mm/v</span>}
-            {sim.autoX !== 0 && <span className="ts-pill auto">Avance automático {sim.autoX < 0 ? '← plato' : '→'}</span>}
-            {sim.autoR !== 0 && <span className="ts-pill auto">Avance transversal {sim.autoR < 0 ? '↓ centro' : '↑'}</span>}
-          </div>
+          <Hud sim={sim} />
           {sim.thrown && (
             <div className="ts-alert">
               <strong>¡La pieza salió despedida!</strong>
@@ -187,7 +234,56 @@ export function TornoSim() {
               </button>
             </div>
           )}
-          <p className="ts-keys">Flechas o W A S D: volantes · Shift: rápido · Alt: fino · Ruedita del mouse sobre un volante: un toque</p>
+          {toast && !sim.thrown && (
+            <p className={'ts-toast ' + toast.kind} role="status">
+              {toast.text}
+            </p>
+          )}
+        </div>
+
+        <div className="ts-dock">
+          <div className="ts-tools">
+            <button className={'btn small ' + (sim.dir === 0 ? 'ghost' : 'danger')} onClick={() => sim.setDir(sim.dir === 0 ? 1 : 0)}>
+              {sim.dir === 0 ? '▶ Arrancar' : '■ Frenar'}
+            </button>
+            <button className={'btn small ' + (sim.autoX === -1 ? 'primary' : 'ghost')} onClick={() => sim.setAuto('x', sim.autoX === -1 ? 0 : -1)} title="Avance automático hacia el plato">
+              ← Cilindrar
+            </button>
+            <button className={'btn small ' + (sim.autoR === -1 ? 'primary' : 'ghost')} onClick={() => sim.setAuto('r', sim.autoR === -1 ? 0 : -1)} title="Avance automático hacia el centro">
+              ↓ Refrentar
+            </button>
+            <button className="btn small ghost" disabled={sim.autoX === 0 && sim.autoR === 0} onClick={() => (sim.setAuto('x', 0), sim.setAuto('r', 0))}>
+              Desembragar
+            </button>
+            <div className="ts-jogmode" title="Acelerar el tiempo de la simulación">
+              <span className="ts-note">Tiempo</span>
+              {[1, 5, 20].map((k) => (
+                <button key={k} className={'btn small ' + (sim.timeScale === k ? 'primary' : 'ghost')} onClick={() => (sim.timeScale = k)}>
+                  ×{k}
+                </button>
+              ))}
+            </div>
+            <div className="ts-jogmode" title="Velocidad de los botones, las flechas y la ruedita">
+              <span className="ts-note">Mano</span>
+              {(['fino', 'normal', 'rapido'] as JogMode[]).map((m) => (
+                <button key={m} className={'btn small ' + (jog === m ? 'primary' : 'ghost')} onClick={() => setJog(m)}>
+                  {m === 'fino' ? 'Fino' : m === 'normal' ? 'Normal' : 'Rápido'}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="ts-wheels">
+            <Volante sim={sim} axis="x" title="Carro longitudinal" sub={showReal ? 'desde el plato' : 'nonio'} minus={<>◀<span> al plato</span></>} plus={<>▶<span> afuera</span></>} notchDivs={NOTCH[jog]} showReal={showReal} onHold={hold} />
+            <Volante sim={sim} axis="r" title="Carro transversal" sub={showReal ? 'Ø de la punta' : 'nonio en Ø'} minus={<>▲<span> adentro</span></>} plus={<>▼<span> afuera</span></>} notchDivs={NOTCH[jog]} showReal={showReal} onHold={hold} />
+            <Volante sim={sim} axis="c" title="Charriot" sub={showReal ? 'recorrido' : 'nonio'} minus={<>◀<span> al plato</span></>} plus={<>▶<span> afuera</span></>} notchDivs={NOTCH[jog]} showReal={showReal} onHold={hold} />
+          </div>
+          <div className="ts-dock-foot">
+            <label className="ts-check small">
+              <input type="checkbox" checked={showReal} onChange={(e) => setShowReal(e.target.checked)} /> Ayuda: mostrar medidas reales
+            </label>
+            <p className="ts-keys">Arrastrá un volante para girarlo · Flechas o WASD: carros · Q y E: charriot · Shift: rápido · Alt: fino · Ruedita: divisiones</p>
+          </div>
+        </div>
         </div>
 
         <aside className="ts-side">
@@ -306,43 +402,9 @@ export function TornoSim() {
           </div>
           <p className="ts-note">
             Para Ø{fmt(Math.min(2 * Math.max(sim.rad, 2), 2 * STOCK_R), 0)} en {MATERIALS[sim.material].name.toLowerCase()} (Vc {MATERIALS[sim.material].vc} m/min): n ≈ <strong>{Math.round(rec)} rpm</strong>
-            {Math.abs(rpmSel / rec - 1) > 0.6 && <span className="ts-bad"> · la elegida ({rpmSel}) está lejos</span>}
+            {Math.abs(rpmSel / Math.min(rec, SPEEDS[SPEEDS.length - 1]) - 1) > 0.6 && <span className="ts-bad"> · la elegida ({rpmSel}) está lejos</span>}
           </p>
           <p className="ts-note">n = 1000 · Vc ÷ (π · D)</p>
-        </section>
-
-        <section className="ts-box">
-          <h4>Volantes</h4>
-          <div className="ts-jogmode">
-            {(['fino', 'normal', 'rapido'] as JogMode[]).map((m) => (
-              <button key={m} className={'btn small ' + (jog === m ? 'primary' : 'ghost')} onClick={() => setJog(m)}>
-                {m === 'fino' ? 'Fino' : m === 'normal' ? 'Normal' : 'Rápido'}
-              </button>
-            ))}
-          </div>
-          <Wheel
-            title="Carro longitudinal"
-            value={`${fmt(posX, 2)} mm`}
-            sub={showReal ? 'desde el plato' : 'nonio'}
-            minus="◀ al plato"
-            plus="▶ afuera"
-            onHold={(d) => hold('x', d)}
-            onZero={() => (sim.zeroX = sim.x)}
-            onWheel={wheel('x')}
-          />
-          <Wheel
-            title="Carro transversal"
-            value={`Ø ${fmt(posD, 2)}`}
-            sub={showReal ? 'diámetro de la punta' : 'nonio (en diámetro)'}
-            minus="▲ adentro"
-            plus="▼ afuera"
-            onHold={(d) => hold('r', d)}
-            onZero={() => (sim.zeroD = 2 * sim.rad)}
-            onWheel={wheel('r')}
-          />
-          <label className="ts-check small">
-            <input type="checkbox" checked={showReal} onChange={(e) => setShowReal(e.target.checked)} /> Ayuda: mostrar medidas reales
-          </label>
         </section>
 
         <section className="ts-box">
@@ -357,25 +419,6 @@ export function TornoSim() {
               ))}
             </select>
           </label>
-          <div className="ts-autos">
-            <button className={'btn small ' + (sim.autoX === -1 ? 'primary' : 'ghost')} onClick={() => sim.setAuto('x', sim.autoX === -1 ? 0 : -1)}>
-              ← Cilindrar
-            </button>
-            <button className={'btn small ' + (sim.autoR === -1 ? 'primary' : 'ghost')} onClick={() => sim.setAuto('r', sim.autoR === -1 ? 0 : -1)}>
-              ↓ Refrentar
-            </button>
-            <button className="btn small danger" onClick={() => (sim.setAuto('x', 0), sim.setAuto('r', 0))}>
-              Desembragar
-            </button>
-          </div>
-          <div className="ts-jogmode" title="Acelerar el tiempo de la simulación">
-            <span className="ts-note">Tiempo</span>
-            {[1, 5, 20].map((k) => (
-              <button key={k} className={'btn small ' + (sim.timeScale === k ? 'primary' : 'ghost')} onClick={() => (sim.timeScale = k)}>
-                ×{k}
-              </button>
-            ))}
-          </div>
           <p className="ts-note">Velocidad del carro = avance × rpm ÷ 60 = {fmt((FEEDS[sim.feedIdx] * sim.rpm) / 60, 1)} mm/s</p>
         </section>
 
@@ -429,65 +472,9 @@ function Meter({ label, value, bad, hot }: { label: string; value: number; bad?:
   )
 }
 
-function Wheel({
-  title,
-  value,
-  sub,
-  minus,
-  plus,
-  onHold,
-  onZero,
-  onWheel,
-}: {
-  title: string
-  value: string
-  sub: string
-  minus: string
-  plus: string
-  onHold: (d: number) => void
-  onZero: () => void
-  onWheel: (e: React.WheelEvent) => void
-}) {
-  const btn = (d: number, text: string) => (
-    <button
-      className="btn small ts-hold"
-      onPointerDown={(e) => {
-        try {
-            ;(e.target as HTMLElement).setPointerCapture?.(e.pointerId)
-          } catch {
-            /* sin captura */
-          }
-        onHold(d)
-      }}
-      onPointerUp={() => onHold(0)}
-      onPointerCancel={() => onHold(0)}
-      onContextMenu={(e) => e.preventDefault()}
-    >
-      {text}
-    </button>
-  )
-  return (
-    <div className="ts-wheel" onWheel={onWheel}>
-      <div className="ts-wheel-head">
-        <span>{title}</span>
-        <button className="btn small ghost" onClick={onZero} title="Poner el nonio en cero en esta posición">
-          0
-        </button>
-      </div>
-      <div className="ts-dro">
-        {value}
-        <small>{sub}</small>
-      </div>
-      <div className="ts-wheel-btns">
-        {btn(-1, minus)}
-        {btn(1, plus)}
-      </div>
-    </div>
-  )
-}
-
 /** plano de la pieza: lo pedido (línea de trazos) y cómo está ahora (relleno) */
 function Plano({ sim, mission }: { sim: LatheSim; mission: Mission | null }) {
+  useWatch(() => [sim.version, sim.x.toFixed(1), sim.rad.toFixed(1)].join(), 200)
   const W = 300
   const H = 150
   const k = 2.9 // px por mm

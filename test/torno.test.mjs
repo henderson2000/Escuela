@@ -67,6 +67,13 @@ test('una vuelta de cada volante mueve exactamente lo que dice el nonio', () => 
   }
 })
 
+test('refrentar a mano muy rápido deja la cara rayada', () => {
+  const s = ready('aluminio', 710)
+  goX(s, 89)
+  goD(s, 0)
+  assert.equal(s.faceFinish, 3)
+})
+
 test('el charriot no pasa de su recorrido', () => {
   const s = new LatheSim()
   s.turn('c', 500)

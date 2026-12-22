@@ -8,6 +8,7 @@ export const STOCK_R = 20 // barra de Ø40
 export const STOCK_L = 90 // largo que sobresale del plato
 export const STEP = 0.25 // resolución del perfil (mm)
 export const N = Math.round(STOCK_L / STEP) + 1
+const EPS = 1e-3 // menos que esto no es material: es redondeo del perfil (mm)
 export const TOOL_W = 1.0 // ancho de la punta que corta (mm)
 export const CHUCK_R = 62 // radio hasta donde llegan plato y garras
 
@@ -55,6 +56,10 @@ export class LatheSim {
   r = new Float32Array(N).fill(STOCK_R)
   /** terminación de cada punto: 0 sin mecanizar, 1..3 buena, regular, mala */
   finish = new Uint8Array(N)
+  /** terminación de la cara de la punta (refrentado) */
+  faceFinish = 0
+  /** cuánto se avanzó hacia el centro en este refrentado, y cuánto de eso fue demasiado rápido */
+  private faceRun = { total: 0, bad: 0 }
   /** cambia cada vez que se modifica la pieza (para rehacer el 3D) */
   version = 0
 
@@ -154,6 +159,8 @@ export class LatheSim {
     if (mat) this.material = mat
     this.r.fill(STOCK_R)
     this.finish.fill(0)
+    this.faceFinish = 0
+    this.faceRun = { total: 0, bad: 0 }
     this.version++
     this.thrown = false
     this.broken = false
@@ -379,7 +386,7 @@ export class LatheSim {
     const i1 = Math.min(N - 1, Math.floor((nx + TOOL_W) / STEP))
     let maxDepth = 0
     for (let i = i0; i <= i1; i++) if (this.r[i] > 0) maxDepth = Math.max(maxDepth, this.r[i] - Math.max(nr, 0))
-    if (maxDepth <= 0 || this.thrown) {
+    if (maxDepth <= EPS || this.thrown) {
       this.x = nx
       this.rad = nr
       return true
@@ -425,11 +432,15 @@ export class LatheSim {
     // terminación según avance por vuelta
     const fin = this.feedRev <= 0.12 ? 1 : this.feedRev <= 0.3 ? 2 : 3
     for (let i = i0; i <= i1; i++) {
-      if (this.r[i] > 0 && this.r[i] > nr) {
+      if (this.r[i] > 0 && this.r[i] - nr > EPS) {
         this.r[i] = Math.max(0, nr)
         this.finish[i] = this.wear > 70 ? 3 : fin
         this.chips++
       }
+    }
+    if (nr < this.rad) {
+      this.faceRun.total += this.rad - nr
+      if (fin === 3) this.faceRun.bad += this.rad - nr
     }
     // la cuchilla llegó al centro: la parte de la derecha se corta (refrentado completo o tronzado)
     if (nr <= 0.15) {
@@ -437,6 +448,9 @@ export class LatheSim {
         if (this.r[i] > 0) this.chips++
         this.r[i] = 0
       }
+      const { total, bad } = this.faceRun
+      if (total > 1) this.faceFinish = this.wear > 70 || bad / total > 0.15 ? 3 : 1
+      this.faceRun = { total: 0, bad: 0 }
     }
     this.depth = depthCut
     this.version++
@@ -583,8 +597,8 @@ export function checkMission(sim: LatheSim, m: Mission): { checks: Check[]; scor
       total++
       if (sim.finish[i] === 3) bad++
     }
-  const finishOk = total === 0 || bad / total < 0.15
-  checks.push({ label: 'Terminación superficial', want: 'lisa', got: total === 0 ? '—' : bad / total < 0.15 ? 'lisa' : 'rayada (avance muy rápido o cuchilla gastada)', ok: finishOk })
+  const finishOk = (total === 0 || bad / total < 0.15) && sim.faceFinish !== 3
+  checks.push({ label: 'Terminación superficial', want: 'lisa', got: total === 0 && !sim.faceFinish ? '—' : finishOk ? 'lisa' : 'rayada (avance muy rápido o cuchilla gastada)', ok: finishOk })
 
   const dangers = sim.incidents.filter((i) => i.kind === 'peligro').length
   const breaks = sim.incidents.filter((i) => i.kind === 'rotura').length

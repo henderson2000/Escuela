@@ -25,7 +25,7 @@
 }
 .ts-stage {
   position: relative;
-  height: 520px;
+  height: clamp(250px, calc(100dvh - 446px), 640px);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   overflow: hidden;
@@ -60,15 +60,39 @@
   border-color: var(--accent);
   color: var(--accent);
 }
+.ts-work {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
 .ts-keys {
-  position: absolute;
-  bottom: 6px;
-  left: 10px;
-  right: 10px;
   margin: 0;
   font-size: 0.75rem;
   color: var(--muted);
+}
+.ts-toast {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  margin: 0 auto;
+  width: fit-content;
+  max-width: 560px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--accent);
+  background: #0b1018ee;
+  font-size: 0.88rem;
   pointer-events: none;
+}
+.ts-toast.peligro {
+  border-color: var(--bad);
+  color: #ffb0b0;
+}
+.ts-toast.rotura {
+  border-color: var(--accent2);
+  color: var(--accent2);
 }
 .ts-alert {
   position: absolute;
@@ -269,26 +293,154 @@
   color: var(--bad);
   margin: 0;
 }
+.ts-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.ts-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.ts-tools .ts-jogmode {
+  align-items: center;
+  margin-left: 6px;
+}
+.ts-tools .btn:disabled {
+  opacity: 0.4;
+}
+.ts-wheels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
 .ts-wheel {
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 6px;
   background: var(--bg2);
+  display: grid;
+  grid-template-columns: minmax(0, 132px) minmax(0, 1fr);
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+.ts-wheel-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
 }
 .ts-wheel-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
+  line-height: 1.15;
+}
+.ts-dial {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+.ts-dial svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  will-change: transform;
+}
+.ts-dial:active {
+  cursor: grabbing;
+}
+.ts-dial .ring {
+  fill: #cfd6dd;
+  stroke: #7d868f;
+}
+.ts-dial .marks {
+  stroke: #1b222b;
+  stroke-width: 0.7;
+}
+.ts-dial text {
+  font: 700 7.5px system-ui, sans-serif;
+  fill: #1b222b;
+}
+.ts-dial .rim {
+  fill: #8d97a1;
+  stroke: #59626c;
+  stroke-width: 6;
+}
+.ts-dial .spokes {
+  stroke: #59626c;
+  stroke-width: 6;
+}
+.ts-dial .hub {
+  fill: #3b444e;
+}
+.ts-dial .knob {
+  fill: #15191e;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.ts-dial .index {
+  fill: #e11d2a;
+  stroke: #e11d2a;
+}
+.ts-strip {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  height: 29px;
+  border-radius: 6px;
+  background: #cfd6dd;
+  touch-action: none;
+}
+.ts-strip path {
+  stroke: #1b222b;
+  stroke-width: 1;
+}
+.ts-strip svg {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  height: 29px;
+  max-width: none;
+  will-change: transform;
+}
+.ts-strip i {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 2px;
+  margin-left: -1px;
+  height: 16px;
+  background: #e11d2a;
+}
+.ts-strip text {
+  font: 700 10px system-ui, sans-serif;
+  fill: #1b222b;
+}
+.ts-div {
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--muted);
 }
 .ts-dro {
-  font: 700 1.25rem ui-monospace, monospace;
+  font: 700 1.05rem ui-monospace, monospace;
   color: #7dffb0;
   background: #06130c;
   border-radius: 6px;
-  padding: 2px 8px;
-  margin: 4px 0;
+  padding: 2px 7px;
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
   font-variant-numeric: tabular-nums;
@@ -301,6 +453,28 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 4px;
+}
+.ts-wheel-btns .btn {
+  padding: 5px 2px;
+  font-size: 0.76rem;
+  white-space: nowrap;
+}
+.ts-dock-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+}
+.ts-title {
+  margin: 0 0 6px;
+  font-size: 1.25rem;
+}
+.page.wide:has(.ts) {
+  padding-top: 8px;
+}
+.ts-top .field.inline {
+  flex-direction: row;
+  align-items: center;
+  flex: 0 1 380px;
 }
 .ts-hold {
   touch-action: none;
@@ -353,17 +527,78 @@
 }
 
 @media (max-width: 960px) {
-  .ts-main {
-    grid-template-columns: minmax(0, 1fr);
+  /* celular: la pieza queda siempre a la vista arriba y los mandos pasan por debajo */
+  .topbar:has(~ main .ts) {
+    position: static;
+  }
+  .ts-main,
+  .ts-work {
+    display: contents;
   }
   .ts-stage {
-    height: 380px;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    height: 34dvh;
+    min-height: 210px;
   }
   .ts-log {
     grid-column: auto;
+  }
+  .ts-keys {
+    display: none;
+  }
+  .ts-wheels {
+    gap: 5px;
+  }
+  .ts-wheel {
+    display: block;
+    padding: 4px;
+  }
+  .ts-dial {
+    max-width: 170px;
+    margin: 0 auto 4px;
+  }
+  .ts-tools .btn,
+  .ts-wheel-btns .btn,
+  .ts-speed,
+  .ts-check {
+    min-height: 40px;
+  }
+}
+@media (max-width: 620px) {
+  .ts-wheel-btns .btn span,
+  .ts-dro small {
+    display: none;
+  }
+  .ts-wheel-head {
+    min-height: 34px;
+    font-size: 0.74rem;
+  }
+  .ts-dro {
+    font-size: 0.92rem;
+    padding: 2px 4px;
+  }
+  .ts-div {
+    font-size: 0.64rem;
+  }
+  .ts-tools .ts-jogmode {
+    margin-left: 0;
   }
 }
 .ts-box .field {
   flex: none;
   margin: 0;
+}
+/* cada bloque se acomoda y se pinta por separado: moverse el nonio no obliga a rehacer toda la página */
+.ts-wheel,
+.ts-box,
+.ts-hud,
+.ts-plano {
+  contain: layout paint;
+}
+.ts-dro {
+  contain: layout paint;
+  height: 1.7em;
+  overflow: hidden;
 }
