@@ -216,7 +216,7 @@ export function Volante({
     )
 
   return (
-    <div className="ts-wheel" ref={root} data-eje={axis}>
+    <div className="ts-wheel" ref={root} data-eje={axis} data-guia={`volante-${axis}`}>
       <div
         className="ts-dial"
         role="img"

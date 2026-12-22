@@ -357,3 +357,59 @@ test('el refrigerante baja la temperatura', () => {
   }
   assert.ok(heat(true) < heat(false) * 0.6)
 })
+
+test('la práctica guiada avanza sólo cuando cada paso está bien hecho', async () => {
+  const { PASOS, problema } = await import('../src/tornosim/pasosGuia.ts')
+  const s = new LatheSim()
+  const m = mission('refrentado')
+  s.resetPiece(m.material, m.stockD, m.stockL)
+  const c = { medida: null, entregada: false }
+  let i = 0
+  const avanza = () => {
+    while (i < PASOS.length && !problema(s, i) && PASOS[i].ok(s, c)) i++
+    return i
+  }
+  assert.equal(avanza(), 0)
+  s.setSafety('ajustada', true)
+  assert.equal(avanza(), 0, 'sin anteojos no sigue')
+  s.setSafety('anteojos', true)
+  assert.equal(avanza(), 2)
+  s.setSafety('llave', false)
+  s.setSafety('proteccion', true)
+  s.setSpeed(SPEEDS.indexOf(450))
+  assert.equal(avanza(), 4, 'con otra velocidad no sigue')
+  s.setSpeed(SPEEDS.indexOf(710))
+  s.setPower(true)
+  assert.equal(avanza(), 6)
+  s.setSafety('anteojos', false)
+  assert.equal(problema(s, i).donde, 'anteojos', 'si se los saca, lo hace volver')
+  s.setSafety('anteojos', true)
+  s.setDir(1)
+  assert.equal(avanza(), 6, 'espera a que tome velocidad')
+  run(s, 2)
+  assert.equal(avanza(), 7)
+  for (const x of [89, 88, 87]) {
+    goX(s, x + 1)
+    const antes = i
+    assert.equal(avanza(), antes)
+    goX(s, x)
+    assert.equal(avanza(), antes + 1)
+    s.setAuto('r', -1)
+    for (let k = 0; k < 400000 && s.rad > -0.3; k++) s.step(DT)
+    assert.equal(avanza(), antes + 2, 'no sigue sin desembragar')
+    s.setAuto('r', 0)
+    goX(s, x + 6)
+    goD(s, 44)
+    assert.equal(avanza(), antes + 3)
+  }
+  s.setDir(0)
+  run(s, 3)
+  avanza()
+  c.medida = 85
+  assert.equal(avanza(), PASOS.length - 2, 'una medida mal leída no pasa')
+  c.medida = 87
+  assert.equal(avanza(), PASOS.length - 1)
+  c.entregada = true
+  assert.equal(avanza(), PASOS.length)
+  assert.equal(checkMission(s, m).score, 100)
+})

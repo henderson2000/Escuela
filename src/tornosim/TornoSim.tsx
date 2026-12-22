@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { FEEDS, LatheSim, MATERIALS, MISSIONS, SPEEDS, STOCK_L, STOCK_R, TAIL_TOOLS, WHEELS, checkMission, type Check, type Axis, type Incident, type MaterialId, type Mission } from './engine'
 import { TornoScene, type CamView } from './TornoScene'
 import { BotonTuerca, PanelCharriot, PanelContrapunta, PanelRosca, PanelTorreta, useWatch } from './Paneles'
+import { Guia } from './Guia'
 import { Plano } from './Plano'
 import { Volante } from './Volante'
 import { SonidoTorno } from './sonido'
@@ -82,6 +83,8 @@ export function TornoSim() {
 
   const [sonidoOn, setSonidoOn] = useState(() => leer('torno-sim-sonido', true))
   const [vibraOn, setVibraOn] = useState(() => leer('torno-sim-vibracion', !window.matchMedia('(prefers-reduced-motion: reduce)').matches))
+  /** práctica guiada: cambia el número cada vez que se empieza de nuevo */
+  const [guia, setGuia] = useState(0)
   const sonido = useRef<SonidoTorno | null>(null)
 
   useEffect(() => {
@@ -115,8 +118,12 @@ export function TornoSim() {
     if (mission) sim.resetPiece(mission.material, mission.stockD, mission.stockL)
     else sim.resetPiece(freeMat, freeD)
     setResult(null)
+    setGuia((g) => (g ? g + 1 : 0))
   }
-  useEffect(nueva, [missionId, freeMat, freeD]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    setGuia(0)
+    nueva()
+  }, [missionId, freeMat, freeD]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // los indicadores se actualizan 10 veces por segundo
   useEffect(() => {
@@ -229,7 +236,7 @@ export function TornoSim() {
   }
 
   return (
-    <div className="ts">
+    <div className={'ts' + (guia ? ' con-guia' : '')}>
       <div className="ts-top">
         <label className="field inline">
           <span className="field-label">Trabajo</span>
@@ -264,7 +271,7 @@ export function TornoSim() {
             </select>
           </label>
         )}
-        <button className="btn small ghost" onClick={nueva}>
+        <button className="btn small ghost" data-guia="nueva" onClick={nueva}>
           ↺ Pieza nueva
         </button>
         <span className="grow" />
@@ -303,7 +310,7 @@ export function TornoSim() {
 
         <div className="ts-dock">
           <div className="ts-tools">
-            <button className={'btn small ' + (sim.dir === 0 ? 'ghost' : 'danger')} onClick={() => sim.setDir(sim.dir === 0 ? 1 : 0)}>
+            <button data-guia="arrancar" className={'btn small ' + (sim.dir === 0 ? 'ghost' : 'danger')} onClick={() => sim.setDir(sim.dir === 0 ? 1 : 0)}>
               {sim.dir === 0 ? '▶ Arrancar' : '■ Frenar'}
             </button>
             {roscando ? (
@@ -328,15 +335,15 @@ export function TornoSim() {
             <button className={'btn small ' + (sim.autoX === -1 ? 'primary' : 'ghost')} onClick={() => sim.setAuto('x', sim.autoX === -1 ? 0 : -1)} title="Avance automático hacia el plato">
               ← Cilindrar
             </button>
-            <button className={'btn small ' + (sim.autoR === -1 ? 'primary' : 'ghost')} onClick={() => sim.setAuto('r', sim.autoR === -1 ? 0 : -1)} title="Avance automático hacia el centro">
+            <button data-guia="refrentar" className={'btn small ' + (sim.autoR === -1 ? 'primary' : 'ghost')} onClick={() => sim.setAuto('r', sim.autoR === -1 ? 0 : -1)} title="Avance automático hacia el centro">
               ↓ Refrentar
             </button>
-            <button className="btn small ghost" disabled={sim.autoX === 0 && sim.autoR === 0} onClick={() => (sim.setAuto('x', 0), sim.setAuto('r', 0))}>
+            <button data-guia="desembragar" className="btn small ghost" disabled={sim.autoX === 0 && sim.autoR === 0} onClick={() => (sim.setAuto('x', 0), sim.setAuto('r', 0))}>
               Desembragar
             </button>
               </>
             )}
-            <div className="ts-jogmode" title="Acelerar el tiempo de la simulación">
+            <div className="ts-jogmode" data-guia="tiempo" title="Acelerar el tiempo de la simulación">
               <span className="ts-note">Tiempo</span>
               {[1, 5, 20].map((k) => (
                 <button key={k} className={'btn small ' + (sim.timeScale === k ? 'primary' : 'ghost')} onClick={() => (sim.timeScale = k)}>
@@ -381,6 +388,11 @@ export function TornoSim() {
               <p className="ts-desc">
                 {mission.desc} Material: <strong>{MATERIALS[mission.material].name}</strong>.
               </p>
+              {mission.id === 'refrentado' && !guia && (
+                <button className="btn ts-guiame" onClick={() => (nueva(), setGuia(1))}>
+                  🎓 Guiame paso a paso
+                </button>
+              )}
               <Plano sim={sim} mission={mission} />
               <details className="ts-tips">
                 <summary>Cómo hacerlo</summary>
@@ -390,7 +402,7 @@ export function TornoSim() {
                   ))}
                 </ol>
               </details>
-              <button className="btn primary" onClick={deliver}>
+              <button className="btn primary" data-guia="entregar" onClick={deliver}>
                 Entregar la pieza
               </button>
               {result && (
@@ -425,7 +437,7 @@ export function TornoSim() {
             </>
           )}
 
-          <div className="ts-measure">
+          <div className="ts-measure" data-guia="calibre">
             <h4>📏 Calibre</h4>
             {sim.running ? (
               <p className="hint">Para medir, pará el torno. Nunca se mide con la pieza girando.</p>
@@ -449,20 +461,22 @@ export function TornoSim() {
         </aside>
       </div>
 
+      {guia > 0 && <Guia key={guia} sim={sim} entregada={!!result} onSalir={() => setGuia(0)} />}
+
       {/* tablero de mandos */}
       <div className="ts-panel">
         <section className="ts-box">
           <h4>Seguridad</h4>
-          <Check label="Anteojos puestos" on={sim.safety.anteojos} onChange={(v) => sim.setSafety('anteojos', v)} />
-          <Check label="Pieza ajustada en el plato" on={sim.safety.ajustada} onChange={(v) => sim.setSafety('ajustada', v)} />
-          <Check label="Llave del plato puesta" on={sim.safety.llave} onChange={(v) => sim.setSafety('llave', v)} warn />
-          <Check label="Protección del plato bajada" on={sim.safety.proteccion} onChange={(v) => sim.setSafety('proteccion', v)} />
+          <Check guia="anteojos" label="Anteojos puestos" on={sim.safety.anteojos} onChange={(v) => sim.setSafety('anteojos', v)} />
+          <Check guia="ajustada" label="Pieza ajustada en el plato" on={sim.safety.ajustada} onChange={(v) => sim.setSafety('ajustada', v)} />
+          <Check guia="llave" label="Llave del plato puesta" on={sim.safety.llave} onChange={(v) => sim.setSafety('llave', v)} warn />
+          <Check guia="proteccion" label="Protección del plato bajada" on={sim.safety.proteccion} onChange={(v) => sim.setSafety('proteccion', v)} />
         </section>
 
         <section className="ts-box">
           <h4>Motor</h4>
           <div className="ts-row">
-            <button className={'ts-switch' + (sim.power ? ' on' : '')} onClick={() => sim.setPower(!sim.power)}>
+            <button data-guia="general" className={'ts-switch' + (sim.power ? ' on' : '')} onClick={() => sim.setPower(!sim.power)}>
               <span className="knob" />
               {sim.power ? 'Llave general ON' : 'Llave general OFF'}
             </button>
@@ -478,7 +492,7 @@ export function TornoSim() {
               ⟳ Atrás
             </button>
           </div>
-          <button className={'ts-emergency' + (sim.emergency ? ' on' : '')} onClick={() => sim.setEmergency(!sim.emergency)} title="Parada de emergencia">
+          <button data-guia="emergencia" className={'ts-emergency' + (sim.emergency ? ' on' : '')} onClick={() => sim.setEmergency(!sim.emergency)} title="Parada de emergencia">
             {sim.emergency ? 'SOLTAR' : 'STOP'}
           </button>
         </section>
@@ -487,7 +501,7 @@ export function TornoSim() {
           <h4>Caja de velocidades (rpm)</h4>
           <div className="ts-speeds">
             {SPEEDS.map((s, i) => (
-              <button key={s} className={'ts-speed' + (i === sim.speedIdx ? ' on' : '')} onClick={() => sim.setSpeed(i)}>
+              <button key={s} data-guia={`vel-${s}`} className={'ts-speed' + (i === sim.speedIdx ? ' on' : '')} onClick={() => sim.setSpeed(i)}>
                 {s}
               </button>
             ))}
@@ -546,9 +560,9 @@ export function TornoSim() {
   )
 }
 
-function Check({ label, on, onChange, warn }: { label: string; on: boolean; onChange: (v: boolean) => void; warn?: boolean }) {
+function Check({ guia, label, on, onChange, warn }: { guia: string; label: string; on: boolean; onChange: (v: boolean) => void; warn?: boolean }) {
   return (
-    <label className={'ts-check' + (warn && on ? ' warn' : '')}>
+    <label data-guia={guia} className={'ts-check' + (warn && on ? ' warn' : '')}>
       <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />
       {label}
     </label>

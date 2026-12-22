@@ -636,6 +636,114 @@
   color: var(--muted);
 }
 
+/* práctica guiada */
+.ts.con-guia {
+  padding-bottom: 190px;
+}
+.ts-guiame {
+  border-color: var(--accent2);
+  color: var(--accent2);
+}
+.ts-guia {
+  position: fixed;
+  left: 50%;
+  bottom: 10px;
+  z-index: 40;
+  width: min(620px, calc(100vw - 20px));
+  transform: translateX(-50%);
+  padding: 10px 14px 12px;
+  border: 2px solid var(--accent2);
+  border-radius: 12px;
+  background: #0b1018f5;
+  box-shadow: 0 10px 34px rgb(0 0 0 / 0.55);
+}
+.ts-guia.mal {
+  border-color: var(--bad);
+}
+.ts-guia p {
+  margin: 4px 0 0;
+  font-size: 0.95rem;
+}
+.ts-guia-cab {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ts-guia-cab strong {
+  flex: 1;
+  font-size: 1.05rem;
+  color: var(--accent2);
+}
+.ts-guia.mal .ts-guia-cab strong {
+  color: #ff8a8a;
+}
+.ts-guia-cab span {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.ts-guia-dato {
+  display: block;
+  margin-top: 6px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ts-guia-dato .input {
+  display: inline-block;
+  width: 90px;
+}
+.ts-guia-barra {
+  height: 5px;
+  margin-top: 9px;
+  border-radius: 3px;
+  background: var(--bg2);
+  overflow: hidden;
+}
+.ts-guia-barra i {
+  display: block;
+  height: 100%;
+  background: var(--accent2);
+  transition: width 0.3s;
+}
+.ts-guia-marco,
+.ts-guia-flecha {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+.ts-guia-marco {
+  border: 3px solid var(--accent2);
+  border-radius: 10px;
+}
+.ts-guia-flecha {
+  width: 0;
+  height: 0;
+}
+.ts-guia-flecha svg {
+  position: absolute;
+  left: -17px;
+  bottom: 0;
+  width: 34px;
+  height: 44px;
+  animation: ts-salta 0.8s ease-in-out infinite alternate;
+}
+.ts-guia-flecha path {
+  fill: var(--accent2);
+  stroke: #0b1018;
+  stroke-width: 2;
+}
+@keyframes ts-salta {
+  to {
+    transform: translateY(-9px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ts-guia-flecha svg {
+    animation: none;
+  }
+}
+
 @media (max-width: 960px) {
   /* celular: la pieza queda siempre a la vista arriba y los mandos pasan por debajo */
   .topbar:has(~ main .ts) {

@@ -56,7 +56,7 @@ export function PanelTorreta({ sim }: { sim: LatheSim }) {
         {sim.coolant ? 'Refrigerante abierto' : 'Refrigerante cerrado'}
       </button>
       {sim.broken && <p className="ts-bad">La cuchilla está rota.</p>}
-      <button className="btn small" onClick={() => sim.changeTool()}>
+      <button className="btn small" data-guia="cambiar" onClick={() => sim.changeTool()}>
         🔧 Cambiar cuchilla
       </button>
     </section>

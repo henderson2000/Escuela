@@ -227,6 +227,10 @@ export class LatheSim {
     const pos = axis === 'x' ? this.carX : axis === 'r' ? this.crossR : axis === 'q' ? this.quill : this.comp
     return pos / WHEELS[axis].perTurn
   }
+  /** rpm elegidas en la caja */
+  get speed() {
+    return SPEEDS[this.speedIdx]
+  }
   get pitch() {
     return PITCHES[this.pitchIdx]
   }
