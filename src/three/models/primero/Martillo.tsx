@@ -128,8 +128,8 @@ export function MartilloModel({ etapa, cotas, caras }: MartilloParams) {
       : etapa === 2
         ? { map: traced, metalness: 0.5, roughness: 0.5 }
         : etapa >= 5
-          ? { color: '#d9dde2', metalness: 1, roughness: 0.12 }
-          : { color: '#b9bec6', metalness: 0.95, roughness: 0.35 }
+          ? { color: '#dfe3e8', metalness: 0.92, roughness: 0.2 }
+          : { color: '#c3c8cf', metalness: 0.8, roughness: 0.42 }
   const full = etapa < 4 // antes de cortar la peña la barra está entera
   return (
     <group position={[-LEN / 2, 0, 0]}>

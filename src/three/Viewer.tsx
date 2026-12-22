@@ -18,9 +18,9 @@ function estudio() {
     m.position.set(x, y, z)
     scene.add(m)
   }
-  add(24, 0.1, 24, 0, -4, 0, '#7a746c', 0.9) // piso
+  add(24, 0.1, 24, 0, -4, 0, '#8b8781', 1.15) // piso
   add(24, 0.1, 24, 0, 8, 0, '#cfd4da', 0.55) // techo
-  add(24, 12, 24, 0, 2, 0, '#8d949d', 0.62, THREE.BackSide) // paredes
+  add(24, 12, 24, 0, 2, 0, '#9aa1a9', 0.85, THREE.BackSide) // paredes
   for (const z of [-6, 0, 6]) add(16, 0.1, 0.9, 0, 7.6, z, '#ffffff', 11) // tubos del techo
   add(0.1, 5, 9, 11.6, 3, 2, '#dcebff', 5) // ventanal
   add(7, 3, 0.1, -4, 3.5, 11.6, '#fff1dc', 3) // pantalla de luz suave atrás de la cámara

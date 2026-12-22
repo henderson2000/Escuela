@@ -154,10 +154,12 @@ function CameraRig({
     invalidate: () => void
   }
   const goal = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null)
+  const born = useRef(0)
 
   useEffect(() => {
     const b = box.current
     if (!b || !controls) return
+    if (!born.current) born.current = performance.now()
     const fov = (camera.fov * Math.PI) / 180
     // el lado más angosto del visor manda (en pantallas angostas se aleja más)
     const aspect = Math.min(camera.aspect, 1)
@@ -180,6 +182,12 @@ function CameraRig({
       const v = request.view ?? 'iso'
       const dir = v === 'fit' ? camera.position.clone().sub(controls.target).normalize() : DIRS[v].clone()
       goal.current = { pos: center.clone().addScaledVector(dir, Math.min(boxDistance(b, center, dir, fov, camera.aspect), fit(sphere.radius) * 1.08)), target: center }
+      // al abrir la página el modelo aparece ya encuadrado; después la cámara viaja suave
+      if (performance.now() - born.current < 4000) {
+        controls.target.copy(goal.current.target)
+        camera.position.copy(goal.current.pos)
+        controls.update()
+      }
     }
     invalidate()
     // eslint-disable-next-line react-hooks/exhaustive-deps

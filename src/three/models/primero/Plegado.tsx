@@ -19,7 +19,7 @@ export type SheetFinish = "inox" | "galv";
  * brillo según hacia dónde quedó orientado, con bordes finos más oscuros y una veta tipo pluma adentro.
  */
 function drawSpangle(ctx: CanvasRenderingContext2D, w: number, h: number) {
-  const N = 24;
+  const N = 44;
   const cell = w / N;
   let seed = 11;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -30,10 +30,10 @@ function drawSpangle(ctx: CanvasRenderingContext2D, w: number, h: number) {
       pts.push({
         x: (i + 0.15 + 0.7 * rnd()) * cell,
         y: (j + 0.15 + 0.7 * rnd()) * cell,
-        base: 170 + rnd() * 44,
+        base: 186 + rnd() * 26,
         c: Math.cos(a),
         s: Math.sin(a),
-        slope: (0.25 + rnd() * 0.45) * (rnd() < 0.5 ? -1 : 1),
+        slope: (0.3 + rnd() * 0.5) * (rnd() < 0.5 ? -1 : 1),
       });
     }
   const img = ctx.createImageData(w, h);
@@ -70,7 +70,7 @@ function drawSpangle(ctx: CanvasRenderingContext2D, w: number, h: number) {
       const across = -bx * best.s + by * best.c;
       let v = best.base + along * best.slope + 5 * Math.sin(across * 0.55 + Math.abs(along) * 0.35);
       const edge = Math.sqrt(b2) - Math.sqrt(b1);
-      if (edge < 1.6) v -= 22 * (1 - edge / 1.6);
+      if (edge < 1.6) v -= 9 * (1 - edge / 1.6);
       const k = (py * w + px) * 4;
       d[k] = Math.max(0, Math.min(255, v - 4));
       d[k + 1] = Math.max(0, Math.min(255, v - 1));
@@ -166,8 +166,8 @@ function PanelMesh({
       <meshStandardMaterial
         map={map}
         color="#ffffff"
-        metalness={0.85}
-        roughness={0.3}
+        metalness={0.65}
+        roughness={0.4}
         side={THREE.DoubleSide}
       />
     </mesh>
@@ -192,7 +192,7 @@ function Bend({ u0, u1, angle }: { u0: number; u1: number; angle: number }) {
   if (!geo) return null;
   return (
     <mesh geometry={geo}>
-      <meshStandardMaterial color="#c4c9cf" metalness={0.85} roughness={0.3} side={THREE.DoubleSide} />
+      <meshStandardMaterial color="#c4c9cf" metalness={0.65} roughness={0.4} side={THREE.DoubleSide} />
     </mesh>
   );
 }

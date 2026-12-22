@@ -72,4 +72,8 @@
     overflow-x: auto;
     flex-wrap: nowrap;
   }
+  .sim-nav a {
+    flex: none;
+    white-space: nowrap;
+  }
 }
