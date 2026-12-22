@@ -63,18 +63,20 @@ function blotches(ctx: CanvasRenderingContext2D, w: number, h: number, n: number
 
 /* ------------------------------------------------------------------ superficies */
 
-function useConcrete(repeat: number) {
+export function useConcrete(repeat: number) {
   return useTex(
     1024,
     1024,
     (ctx, w, h) => {
-      ctx.fillStyle = '#86847e'
+      ctx.fillStyle = '#7d8083'
       ctx.fillRect(0, 0, w, h)
-      blotches(ctx, w, h, 60, 'rgba(60,58,52,0.18)', 120)
-      blotches(ctx, w, h, 30, 'rgba(200,198,190,0.12)', 90)
-      noise(ctx, w, h, 26)
+      // nubes grandes y suaves de cemento alisado, más el grano fino
+      blotches(ctx, w, h, 26, 'rgba(58,60,64,0.10)', 260)
+      blotches(ctx, w, h, 26, 'rgba(205,208,210,0.10)', 240)
+      blotches(ctx, w, h, 5, 'rgba(45,42,38,0.14)', 60)
+      noise(ctx, w, h, 11)
       // juntas de dilatación
-      ctx.strokeStyle = 'rgba(40,40,38,0.65)'
+      ctx.strokeStyle = 'rgba(40,42,44,0.5)'
       ctx.lineWidth = 3
       ctx.beginPath()
       ctx.moveTo(0, 2)
@@ -88,7 +90,7 @@ function useConcrete(repeat: number) {
   )
 }
 
-function useWall(base: string, lower: string, ratio: number) {
+export function useWall(base: string, lower: string, ratio: number) {
   return useTex(
     512,
     512,
@@ -107,7 +109,7 @@ function useWall(base: string, lower: string, ratio: number) {
 }
 
 /** Tablero perforado con las siluetas de las herramientas (típico de los talleres). */
-function usePegboard() {
+export function usePegboard() {
   return useTex(1024, 512, (ctx, w, h) => {
     ctx.fillStyle = '#c9a874'
     ctx.fillRect(0, 0, w, h)
@@ -163,11 +165,11 @@ function usePegboard() {
 
 /* ------------------------------------------------------------------ piezas del ambiente */
 
-function Floor({ size, map, color = '#ffffff', roughness = 0.9, metalness = 0, y = 0 }: { size: number; map?: THREE.Texture; color?: string; roughness?: number; metalness?: number; y?: number }) {
+export function Floor({ size, map, color = '#ffffff', roughness = 0.9, metalness = 0, y = 0 }: { size: number; map?: THREE.Texture; color?: string; roughness?: number; metalness?: number; y?: number }) {
   return (
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, y - 0.001, 0]} receiveShadow>
       <planeGeometry args={[size, size]} />
-      <meshStandardMaterial map={map} color={color} roughness={roughness} metalness={metalness} envMapIntensity={0.4} />
+      <meshStandardMaterial map={map} color={color} roughness={roughness} metalness={metalness} envMapIntensity={0.55} />
     </mesh>
   )
 }
@@ -190,7 +192,7 @@ function Walls({ dist, height, map, color = '#ffffff', left }: { dist: number; h
 }
 
 /** Franja de seguridad amarilla y negra alrededor de la zona de la máquina. */
-function SafetyFrame({ half, width }: { half: number; width: number }) {
+export function SafetyFrame({ half, width }: { half: number; width: number }) {
   const tex = useTex(
     256,
     32,
@@ -223,7 +225,7 @@ function SafetyFrame({ half, width }: { half: number; width: number }) {
   )
 }
 
-function Sign({ position, rotation = [0, 0, 0], w, text, sub, color = '#1d4ed8' }: { position: [number, number, number]; rotation?: [number, number, number]; w: number; text: string; sub?: string; color?: string }) {
+export function Sign({ position, rotation = [0, 0, 0], w, text, sub, color = '#1d4ed8' }: { position: [number, number, number]; rotation?: [number, number, number]; w: number; text: string; sub?: string; color?: string }) {
   const tex = useTex(
     512,
     256,
@@ -260,13 +262,13 @@ function Sign({ position, rotation = [0, 0, 0], w, text, sub, color = '#1d4ed8' 
 
 function Taller({ size }: { size: number }) {
   const floor = useConcrete(8)
-  const wall = useWall('#d9d6cf', '#3d6b5c', 0.32)
+  const wall = useWall('#d9d6cf', '#66727e', 0.32)
   const peg = usePegboard()
   const d = size * 2.6
   const h = size * 3.2
   return (
     <group>
-      <Floor size={size * 40} map={floor} />
+      <Floor size={size * 40} map={floor} roughness={0.42} />
       <SafetyFrame half={size * 1.6} width={size * 0.12} />
       <Walls dist={d} height={h} map={wall} />
       <mesh position={[size * 0.4, h * 0.55, -d + 0.01]}>
@@ -314,7 +316,7 @@ function Banco({ size }: { size: number }) {
     },
     [3, 3],
   )
-  const wall = useWall('#d9d6cf', '#3d6b5c', 0.25)
+  const wall = useWall('#d9d6cf', '#66727e', 0.25)
   const peg = usePegboard()
   const floor = useConcrete(6)
   const top = size * 7

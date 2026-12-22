@@ -1,12 +1,35 @@
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { AdaptiveDpr, ContactShadows, OrbitControls } from '@react-three/drei'
 import { useKeepRendering } from './keepRendering'
 import { PartsContext, type PartsState, type Vec3 } from './Part'
 import { HtmlLayerContext } from './Label'
 import { ErrorBoundary } from '../components/ErrorBoundary'
+
+/**
+ * El "cuarto" que se refleja en los modelos: techo con tubos de luz largos, un ventanal a un costado, paredes
+ * claras y piso oscuro. Las franjas de luz son las que dibujan los brillos en los metales y en la pintura.
+ */
+function estudio() {
+  const scene = new THREE.Scene()
+  const add = (w: number, h: number, d: number, x: number, y: number, z: number, color: string, k = 1, side: THREE.Side = THREE.FrontSide) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side }))
+    m.position.set(x, y, z)
+    scene.add(m)
+  }
+  add(24, 0.1, 24, 0, -4, 0, '#7a746c', 0.9) // piso
+  add(24, 0.1, 24, 0, 8, 0, '#cfd4da', 0.55) // techo
+  add(24, 12, 24, 0, 2, 0, '#8d949d', 0.62, THREE.BackSide) // paredes
+  for (const z of [-6, 0, 6]) add(16, 0.1, 0.9, 0, 7.6, z, '#ffffff', 11) // tubos del techo
+  add(0.1, 5, 9, 11.6, 3, 2, '#dcebff', 5) // ventanal
+  add(7, 3, 0.1, -4, 3.5, 11.6, '#fff1dc', 3) // pantalla de luz suave atrás de la cámara
+  // sombras del cuarto: sin algo oscuro para reflejar, el metal parece plástico
+  add(3, 7, 1, -9, -0.5, -8, '#1c1f24')
+  add(5, 3, 1, 6, -2, -10, '#23272d')
+  add(1, 5, 5, -10.5, -1, 5, '#1c1f24')
+  return scene
+}
 
 /** Entorno de iluminación generado localmente (sin descargar HDRIs): hace que los metales se vean reales. */
 export function LocalEnvironment() {
@@ -15,9 +38,16 @@ export function LocalEnvironment() {
     let env: THREE.Texture | null = null
     const pmrem = new THREE.PMREMGenerator(gl)
     try {
-      env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+      const room = estudio()
+      env = pmrem.fromScene(room, 0.02).texture
+      room.traverse((o) => {
+        const m = o as THREE.Mesh
+        if (!m.isMesh) return
+        m.geometry.dispose()
+        ;(m.material as THREE.Material).dispose()
+      })
       scene.environment = env
-      scene.environmentIntensity = 0.75
+      scene.environmentIntensity = 0.8
     } catch {
       // algunas placas de video viejas no lo soportan: se ve igual, con menos reflejos
     }
@@ -265,11 +295,10 @@ export function Viewer({
             <KeepAlive active={spin} />
             <AdaptiveDpr />
             <LocalEnvironment />
-            <hemisphereLight args={['#ffffff', '#334', 0.7]} />
-            <directionalLight position={[5, 8, 5]} intensity={1.7} />
-            <directionalLight position={[-6, 4, -4]} intensity={0.6} color="#9bb8ff" />
-            <directionalLight position={[0, 3, 8]} intensity={0.5} />
-            <pointLight position={[0, 6, -6]} intensity={20} color="#ffffff" />
+            <hemisphereLight args={['#ffffff', '#39404c', 0.35]} />
+            <directionalLight position={[5, 8, 5]} intensity={2} color="#fff6ea" />
+            <directionalLight position={[-6, 4, -4]} intensity={0.7} color="#a9c4ff" />
+            <directionalLight position={[0, 3, 8]} intensity={0.35} />
             <Suspense fallback={null}>
               <HtmlLayerContext.Provider value={layer}>
                 <PartsContext.Provider value={ctx}>{children}</PartsContext.Provider>

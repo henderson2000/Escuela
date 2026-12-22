@@ -30,7 +30,7 @@ export function TornoHome() {
               Ver el torno en 3D
             </Link>
             <a href={simLink('torno')} target="_blank" rel="noopener" className="btn big">
-              🕹 Manejar el torno ↗
+              🕹 Abrir el simulador ↗
             </a>
           </div>
         </div>
@@ -43,6 +43,11 @@ export function TornoHome() {
         )}
       </section>
       <div className="grid cards">
+        <a href={simLink('torno')} target="_blank" rel="noopener" className="comp-card">
+          <span className="comp-icon">🕹</span>
+          <strong>Simulador de torno ↗</strong>
+          <span>Manejá un torno de verdad: girá los volantes, cortá la pieza según el plano y medila con el calibre.</span>
+        </a>
         {SECTIONS.map((s) => (
           <Link key={s.to} to={sub(s.to)} className="comp-card">
             <span className="comp-icon">{s.icon}</span>

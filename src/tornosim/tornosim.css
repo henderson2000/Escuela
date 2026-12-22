@@ -127,13 +127,57 @@
 }
 .ts-plano {
   width: 100%;
-  background: #0c1220;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  background: #fbfcfa;
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
 }
-.ts-cota {
-  fill: #ffb020;
-  font: 10px system-ui, sans-serif;
+.ts-plano text {
+  fill: #1c2733;
+  font: 11px 'Segoe UI', system-ui, sans-serif;
+}
+.ts-plano .marco,
+.ts-plano .rotulo path {
+  fill: none;
+  stroke: #1c2733;
+  stroke-width: 1.1;
+}
+.ts-plano .fuerte {
+  font-weight: 700;
+}
+.ts-plano .contorno {
+  fill: none;
+  stroke: #111a23;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.ts-plano .hecho {
+  fill: #8fc4ec59;
+  stroke: #5d9ac9;
+  stroke-width: 0.8;
+}
+.ts-plano .eje {
+  stroke: #b3362b;
+  stroke-width: 0.8;
+  stroke-dasharray: 12 3 2 3;
+}
+.ts-plano .cuchilla {
+  fill: #d8a62c;
+  stroke: #6d5110;
+  stroke-width: 0.7;
+}
+.ts-cota path {
+  fill: none;
+  stroke: #1c2733;
+  stroke-width: 0.7;
+}
+.ts-cota .flecha {
+  fill: #1c2733;
+  stroke: none;
+}
+.ts-plano .ts-cota .fondo {
+  paint-order: stroke;
+  stroke: #fbfcfa;
+  stroke-width: 3px;
 }
 .ts-tips {
   font-size: 0.86rem;

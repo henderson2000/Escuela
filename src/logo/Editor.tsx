@@ -1,3 +1,4 @@
+import { MandoReal, SalidaReal } from '../components/Elementos'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   BLOCKS,
@@ -1068,8 +1069,10 @@ function SimPanel({ prog, sim, inputs, outputs, onPress }: { prog: Program; sim:
               }}
               title={`${DEVICE_NAMES[c.dev]}${isMomentary(c.dev) ? ' (mantené apretado)' : ' (queda en la posición)'}`}
             >
-              <span className="sim-led" />
-              <b>I{n}</b>
+              <MandoReal className="sim-mando" dev={c.dev} act={act} />
+              <b>
+                I{n} <span className="sim-led" />
+              </b>
               <small>{c.label || DEVICE_NAMES[c.dev]}</small>
               <em>{c.dev === 'INT_NC' ? (act ? 'accionado' : 'normal') : isMomentary(c.dev) ? (act ? 'apretado' : 'suelto') : act ? 'ON' : 'OFF'}</em>
             </button>
@@ -1083,9 +1086,7 @@ function SimPanel({ prog, sim, inputs, outputs, onPress }: { prog: Program; sim:
           const color = c.color ?? (c.kind === 'lampara' ? '#facc15' : '#4ade80')
           return (
             <div key={n} className={`sim-out ${on ? 'on' : ''}`}>
-              <span className={`sim-lamp kind-${c.kind}`} style={on ? { background: color, boxShadow: `0 0 14px ${color}` } : undefined}>
-                {c.kind === 'motor' ? <span className={`motor-icon ${on ? 'spin' : ''}`}>✇</span> : null}
-              </span>
+              <SalidaReal className="sim-salida" kind={c.kind} on={on} color={color} />
               <b>Q{n}</b>
               <small>{c.label || OUTPUT_NAMES[c.kind]}</small>
             </div>

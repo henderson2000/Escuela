@@ -554,6 +554,18 @@ function Bancada({ x1 = 56 }: { x1?: number }) {
       <BedSection x0={-34} x1={x1} />
       <RoundedBox args={[20, 34, 30]} radius={1.5} smoothness={2} position={[-24, 17, -1]} material={M.paint} />
       <B p={[-24, 34.4, -2]} s={[16, 0.8, 22]} m={M.paintDark} />
+      <B p={[-24, 18, 14.1]} s={[16, 26, 0.9]} m={M.paintDark} />
+      <B p={[-24, 3.2, 14.05]} s={[17, 1.6, 0.5]} m={M.base} />
+      {[-28, -20].map((x) => (
+        <group key={x} position={[x, 23, 14.5]}>
+          <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.6]} material={M.steel}>
+            <cylinderGeometry args={[1.4, 1.6, 1.4, 24]} />
+          </mesh>
+          <group position={[0, 0, 1.2]} rotation={[0, 0, x < -24 ? 0.6 : -0.5]}>
+            <Lever len={4.5} r={0.42} knob={0.85} knobMat={x < -24 ? M.red : M.black} />
+          </group>
+        </group>
+      ))}
       <CylX x0={-14.01} x1={-12} r={5.5} m={M.steel} y={AXIS} seg={40} />
     </Part>
   )
@@ -577,9 +589,9 @@ function useTorreGeo() {
   return useMemo(
     () =>
       boxesGeometry([
-        { p: [0, 14, 0], s: [10, 2, 10] },
+        { p: [0, 14, 0], s: [10, 2, 10], b: 0.4 },
         { p: [0, 16.7, 0], s: [3.2, 3.4, 3.2] },
-        { p: [0, 19.9, 0], s: [10, 3, 10] },
+        { p: [0, 19.9, 0], s: [10, 3, 10], b: 0.4 },
       ]),
     [],
   )
@@ -590,15 +602,15 @@ function Carro({ tool, T = [-4.4, 18, -12] }: { tool: ReactNode; T?: Vec3 }) {
   const saddle = useMemo(
     () =>
       boxesGeometry([
-        { p: [0, 3.35, 3.5], s: [18, 3.3, 45] },
-        { p: [0, 3.35, 14.2], s: [38, 3.3, 8.6] },
-        { p: [0, 3.0, -14], s: [38, 4.0, 8] },
-        { p: [0, -9.5, 22.5], s: [28, 23, 8] },
+        { p: [0, 3.35, 3.5], s: [18, 3.3, 45], b: 0.4 },
+        { p: [0, 3.35, 14.2], s: [38, 3.3, 8.6], b: 0.4 },
+        { p: [0, 3.0, -14], s: [38, 4.0, 8], b: 0.4 },
+        { p: [0, -9.5, 22.5], s: [28, 23, 8], b: 0.4 },
       ]),
     [],
   )
-  const cross = useMemo(() => boxesGeometry([{ p: [0, 6.5, -10], s: [16, 3, 24] }, { p: [0, 7.9, -10], s: [12, 0.4, 22] }]), [])
-  const cbase = useMemo(() => boxesGeometry([{ p: [0, 10.2, 0], s: [18, 2, 9] }, { p: [10.5, 10.4, 0], s: [3, 2.4, 3.6] }]), [])
+  const cross = useMemo(() => boxesGeometry([{ p: [0, 6.5, -10], s: [16, 3, 24], b: 0.4 }, { p: [0, 7.9, -10], s: [12, 0.4, 22] }]), [])
+  const cbase = useMemo(() => boxesGeometry([{ p: [0, 10.2, 0], s: [18, 2, 9], b: 0.4 }, { p: [10.5, 10.4, 0], s: [3, 2.4, 3.6], b: 0.4 }]), [])
   const torre = useTorreGeo()
   const off: Vec3 = [0, -8, 16]
   return (

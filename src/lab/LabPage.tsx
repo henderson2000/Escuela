@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { partsOf, type ComponentDef } from '../catalog/types'
 import { useSubject } from '../lib/subject'
 import { useSub } from '../lib/nav'
+import { SIMULADORES } from '../lib/sites'
 import { LabScene, type CameraRequest, type ViewName } from './LabScene'
 import { BOARD_PINS, GROUP_INFO, PinsOverlay, SPECS } from './boardInfo'
 import './lab.css'
@@ -73,6 +74,7 @@ function Library({ current }: { current: string }) {
 function Lab({ def }: { def: ComponentDef }) {
   const sub = useSub()
   const { nav, environment } = useSubject()
+  const sims = SIMULADORES[sub('').replace(/^\/|\/$/g, '')] ?? []
   const hasBench = nav.some((n) => n.to === '/laboratorio/mesa')
   const [params, setParams] = useState(def.defaultParams)
   const [explode, setExplode] = useState(0)
@@ -269,6 +271,11 @@ function Lab({ def }: { def: ComponentDef }) {
         )}
 
         <div className="labx-more row wrap">
+          {sims.map((s) => (
+            <a key={s.href} className="btn small primary" href={s.href} target="_blank" rel="noopener">
+              🕹 {s.label} ↗
+            </a>
+          ))}
           {hasBench && (
             <Link className="btn small primary" to={sub('/laboratorio/mesa')}>
               🛠 Usarlo en la mesa de trabajo

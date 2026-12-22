@@ -56,6 +56,19 @@ function measure(root: THREE.Object3D): THREE.Box3 {
   return box
 }
 
+/** Todas las piezas hacen y reciben sombra (menos lo transparente): es lo que más "asienta" al modelo en la mesa. */
+function shade(root: THREE.Object3D) {
+  root.traverse((o) => {
+    const m = o as THREE.Mesh
+    if (!m.isMesh || m.userData.shaded) return
+    m.userData.shaded = true
+    const mat = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.Material & { transmission?: number }
+    const solid = !mat.transparent && !mat.transmission && !(mat as unknown as THREE.MeshBasicMaterial).isMeshBasicMaterial
+    m.castShadow = solid
+    m.receiveShadow = solid
+  })
+}
+
 /** Centra el modelo y lo apoya sobre la plancha. Informa su tamaño para encuadrar la cámara. */
 function Grounded({ children, onBox, k }: { children: ReactNode; onBox: (b: THREE.Box3) => void; k: string }) {
   const ref = useRef<THREE.Group>(null)
@@ -67,6 +80,7 @@ function Grounded({ children, onBox, k }: { children: ReactNode; onBox: (b: THRE
     const g = inner.current
     const outer = ref.current
     if (!g || !outer) return
+    shade(g)
     const prevPos = outer.position.clone()
     outer.position.set(0, 0, 0)
     outer.updateMatrixWorld(true)
@@ -111,6 +125,20 @@ function Grounded({ children, onBox, k }: { children: ReactNode; onBox: (b: THRE
 
 /* ------------------------------------------------------------------ cámara que vuela */
 
+/** Distancia justa para que las ocho esquinas de la caja entren en el visor mirando desde `dir`. */
+function boxDistance(b: THREE.Box3, center: THREE.Vector3, dir: THREE.Vector3, fov: number, aspect: number) {
+  const right = new THREE.Vector3(0, 1, 0).cross(dir).normalize()
+  const up = dir.clone().cross(right).normalize()
+  const ty = Math.tan(fov / 2)
+  const c = new THREE.Vector3()
+  let d = 0
+  for (let i = 0; i < 8; i++) {
+    c.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).sub(center)
+    d = Math.max(d, c.dot(dir) + Math.abs(c.dot(right)) / (ty * aspect), c.dot(dir) + Math.abs(c.dot(up)) / ty)
+  }
+  return d * 1.16
+}
+
 function CameraRig({
   request,
   box,
@@ -151,7 +179,7 @@ function CameraRig({
       const center = sphere.center.clone().add(new THREE.Vector3(0, sphere.radius * 0.1, 0))
       const v = request.view ?? 'iso'
       const dir = v === 'fit' ? camera.position.clone().sub(controls.target).normalize() : DIRS[v].clone()
-      goal.current = { pos: center.clone().addScaledVector(dir, fit(sphere.radius) * 1.08), target: center }
+      goal.current = { pos: center.clone().addScaledVector(dir, Math.min(boxDistance(b, center, dir, fov, camera.aspect), fit(sphere.radius) * 1.08)), target: center }
     }
     invalidate()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -216,19 +244,20 @@ export function LabScene({ children, modelKey, parts, camera, overlay, onBackgro
       <div ref={layer} className="html-layer" />
       <ErrorBoundary fallback={(err) => <div className="no-webgl">No se pudo mostrar el 3D: {err.message}</div>}>
         <Canvas
-          shadows
+          shadows="percentage"
           frameloop="demand"
           dpr={[1, 2]}
           camera={{ position: [8, 9, 11], fov: 35, near: 0.05, far: 400 }}
-          gl={{ antialias: true, powerPreference: 'high-performance', toneMappingExposure: 0.88 }}
+          gl={{ antialias: true, powerPreference: 'high-performance', toneMappingExposure: 0.95 }}
           onPointerMissed={onBackgroundClick}
         >
           <color attach="background" args={[ENV_BG[environment]]} />
           <fog attach="fog" args={[ENV_BG[environment], size * 14, size * 45]} />
           <LocalEnvironment />
-          <hemisphereLight args={['#f4f7ff', '#3b3227', 0.55]} />
+          <hemisphereLight args={['#f4f7ff', '#4a4238', 0.22]} />
           <SunLight size={size} />
-          <directionalLight position={[-8, 6, -6]} intensity={0.5} color="#a9c4ff" />
+          <ShadowGuard />
+          <directionalLight position={[-8, 6, -6]} intensity={0.35} color="#a9c4ff" />
           <Environment name={environment} size={size} wall={mount === 'wall' ? wall : null} />
           <WakeFor deps={[modelKey, size, environment]} ms={3000} />
           <Suspense fallback={null}>
@@ -293,10 +322,28 @@ function SunLight({ size }: { size: number }) {
     cam.near = size * 0.1
     cam.far = size * 8
     cam.updateProjectionMatrix()
-    l.shadow.normalBias = size * 0.004
+    l.shadow.normalBias = size * 0.006
     l.shadow.needsUpdate = true
   }, [size])
-  return <directionalLight ref={ref} intensity={1.7} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-radius={4} />
+  return <directionalLight ref={ref} intensity={2.1} color="#fff4e4" castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-radius={4} />
+}
+
+/**
+ * En las computadoras lentas, mientras el modelo se mueve solo (un torno girando), la sombra se deja quieta:
+ * dibujarla en cada cuadro casi duplica el trabajo.
+ */
+function ShadowGuard() {
+  const gl = useThree((s) => s.gl)
+  const m = useRef({ slow: 0, n: 0 })
+  useFrame((_, dt) => {
+    if (!gl.shadowMap.autoUpdate || dt > 0.5) return
+    m.current.n++
+    // los primeros cuadros siempre son lentos (se están cargando las texturas)
+    if (m.current.n < 90) return
+    m.current.slow = dt > 0.03 ? m.current.slow + 1 : Math.max(0, m.current.slow - 1)
+    if (m.current.slow > 40) gl.shadowMap.autoUpdate = false
+  })
+  return null
 }
 
 /** Contador que se incrementa (para volver a encuadrar cuando el modelo ya se midió). */

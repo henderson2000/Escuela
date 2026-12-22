@@ -381,10 +381,21 @@
   user-select: none;
   -webkit-user-select: none;
 }
-.sim-in .sim-led {
+.sim-mando,
+.sim-salida {
+  width: 54px;
+  height: 54px;
   grid-row: 1 / span 3;
-  width: 12px;
-  height: 12px;
+  pointer-events: none;
+}
+.sim-salida {
+  grid-row: 1 / span 2;
+}
+.sim-in .sim-led {
+  display: inline-block;
+  margin-left: 3px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   background: var(--sig-off);
 }
@@ -409,7 +420,6 @@
 .sim-in.pressed {
   background: #2a1d1d;
   border-color: var(--sig-on);
-  transform: translateY(1px);
 }
 .sim-out {
   display: grid;
@@ -674,4 +684,30 @@ table.tt.mini {
   fill: transparent;
   cursor: crosshair;
   touch-action: none;
+}
+
+.eje-gira {
+  animation: eje-gira 0.18s linear infinite;
+}
+@keyframes eje-gira {
+  from {
+    transform: translateY(-2.5px);
+  }
+  to {
+    transform: translateY(3px);
+  }
+}
+.baliza {
+  animation: baliza 0.5s ease-in-out infinite alternate;
+}
+@keyframes baliza {
+  to {
+    opacity: 0.1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eje-gira,
+  .baliza {
+    animation: none;
+  }
 }

@@ -280,16 +280,24 @@
 }
 .ld-push {
   touch-action: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px;
+  /* chapa gris del tablero */
+  background: linear-gradient(160deg, #8d97a1, #69737d);
+  border-color: #4c555e;
+  color: #10161c;
+  font-weight: 700;
 }
-.ld-push.pressed {
-  background: #2fd27a;
-  color: #06210f;
-  border-color: #2fd27a;
+.ld-push:disabled {
+  opacity: 0.75;
 }
-.ld-push.nc.pressed {
-  background: #ff5a5a;
-  color: #2a0606;
-  border-color: #ff5a5a;
+.ld-mando {
+  width: 58px;
+  height: 58px;
+  pointer-events: none;
 }
 .ld-in-label,
 .ld-in-dev,
@@ -302,8 +310,8 @@
   max-width: 200px;
 }
 .ld-icon {
-  width: 46px;
-  height: 46px;
+  width: 68px;
+  height: 68px;
   align-self: center;
 }
 .ld-spin {
@@ -348,5 +356,31 @@
   .ld-side {
     border-left: 0;
     border-top: 1px solid var(--line);
+  }
+}
+
+.eje-gira {
+  animation: eje-gira 0.18s linear infinite;
+}
+@keyframes eje-gira {
+  from {
+    transform: translateY(-2.5px);
+  }
+  to {
+    transform: translateY(3px);
+  }
+}
+.baliza {
+  animation: baliza 0.5s ease-in-out infinite alternate;
+}
+@keyframes baliza {
+  to {
+    opacity: 0.1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eje-gira,
+  .baliza {
+    animation: none;
   }
 }

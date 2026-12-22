@@ -1,3 +1,4 @@
+import { MandoReal, SalidaReal } from '../components/Elementos'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AREA_MAX,
@@ -874,6 +875,7 @@ function InputCtl({
         <span className="ld-sig">{running ? (signal ? '1' : '0') : ''}</span>
       </div>
       <button className={'btn small ld-push' + (actuated ? ' pressed' : '') + (conf.dev === 'NC' || conf.dev === 'INT_NC' ? ' nc' : '')} disabled={!running} {...handlers}>
+        <MandoReal className="ld-mando" dev={conf.dev} act={actuated} />
         {conf.dev === 'INT' || conf.dev === 'INT_NC' ? (actuated ? 'Accionado' : 'Reposo') : actuated ? 'Apretado' : 'Apretar'}
       </button>
       <input className="input ld-in-label" value={conf.label} placeholder="Nombre" onChange={(e) => onConf({ ...conf, label: e.target.value })} />
@@ -906,7 +908,7 @@ function OutputView({
         <strong>Q{n}</strong>
         <span className="ld-sig">{on ? 'ACTIVADA' : 'apagada'}</span>
       </div>
-      <OutputIcon kind={conf.kind} on={on} color={color} />
+      <SalidaReal className="ld-icon" kind={conf.kind} on={on} color={color} />
       <input className="input ld-in-label" value={conf.label} placeholder="Nombre" onChange={(e) => onConf({ ...conf, label: e.target.value })} />
       <select className="input ld-in-dev" value={conf.kind} onChange={(e) => onConf({ ...conf, kind: e.target.value as OutputKind })}>
         {(Object.keys(OUTPUT_NAMES) as OutputKind[]).map((d) => (
@@ -916,44 +918,6 @@ function OutputView({
         ))}
       </select>
     </div>
-  )
-}
-
-function OutputIcon({ kind, on, color }: { kind: OutputKind; on: boolean; color: string }) {
-  if (kind === 'lampara')
-    return (
-      <svg viewBox="0 0 60 60" className="ld-icon">
-        {on && <circle cx={30} cy={30} r={26} fill={color} opacity={0.25} />}
-        <circle cx={30} cy={30} r={16} fill={on ? color : '#1e293b'} stroke="#94a3b8" strokeWidth={2} />
-        <path d="M19 19 L41 41 M41 19 L19 41" stroke={on ? '#00000055' : '#475569'} strokeWidth={2} />
-      </svg>
-    )
-  if (kind === 'motor')
-    return (
-      <svg viewBox="0 0 60 60" className="ld-icon">
-        <circle cx={30} cy={30} r={20} fill="#1e293b" stroke={on ? color : '#94a3b8'} strokeWidth={3} />
-        <text x={30} y={36} textAnchor="middle" fill={on ? color : '#94a3b8'} fontSize={16} fontWeight={700}>
-          M
-        </text>
-        <g className={on ? 'ld-spin' : ''} style={{ transformOrigin: '30px 30px' }}>
-          <path d="M30 6 L34 12 L26 12 Z" fill={on ? color : '#475569'} />
-        </g>
-      </svg>
-    )
-  if (kind === 'sirena')
-    return (
-      <svg viewBox="0 0 60 60" className="ld-icon">
-        <path d="M14 24 h10 l12 -10 v32 l-12 -10 h-10 z" fill={on ? color : '#1e293b'} stroke="#94a3b8" strokeWidth={2} />
-        {on && <path d="M42 20 q8 10 0 20 M47 15 q13 15 0 30" stroke={color} strokeWidth={3} fill="none" />}
-      </svg>
-    )
-  return (
-    <svg viewBox="0 0 60 60" className="ld-icon">
-      <rect x={14} y={14} width={32} height={32} rx={4} fill={on ? '#123d2a' : '#1e293b'} stroke={on ? color : '#94a3b8'} strokeWidth={3} />
-      <text x={30} y={35} textAnchor="middle" fill={on ? color : '#94a3b8'} fontSize={11} fontWeight={700}>
-        {kind === 'valvula' ? 'YV' : 'KM'}
-      </text>
-    </svg>
   )
 }
 

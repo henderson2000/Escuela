@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { Line } from '@react-three/drei'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js'
 import { Part, type Vec3 } from '../Part'
 import { gearGeometry, useCanvasTexture } from '../helpers'
@@ -97,16 +98,16 @@ const paint = (color: string, roughness: number) =>
     color,
     metalness: 0.12,
     roughness,
-    clearcoat: 0.35,
-    clearcoatRoughness: 0.35,
+    clearcoat: 0.6,
+    clearcoatRoughness: 0.22,
     normalMap: HAMMER ?? undefined,
-    normalScale: new THREE.Vector2(0.6, 0.6),
+    normalScale: new THREE.Vector2(0.16, 0.16),
   })
 
 export const M = {
   steel: std('#c6cacf', 0.92, 0.26, { roughnessMap: BRUSH ?? undefined }),
   satin: std('#a7abb1', 0.88, 0.4),
-  chuck: std('#b9bdc2', 0.9, 0.33),
+  chuck: std('#c3c7cc', 0.85, 0.36),
   burnished: std('#3d4046', 0.8, 0.42),
   black: std('#1d1e21', 0.35, 0.5),
   hole: std('#0c0d0f', 0.3, 0.9),
@@ -117,8 +118,10 @@ export const M = {
   hss: std('#d9dbde', 0.95, 0.2),
   work: std('#aeb3b9', 0.85, 0.38),
   turned: std('#dfe3e7', 0.97, 0.14, { roughnessMap: BRUSH ?? undefined }),
-  paint: paint('#6b9580', 0.48),
-  paintDark: paint('#4f7462', 0.55),
+  // máquina nueva: cuerpo gris claro, paneles grafito y gabinetes azules
+  paint: paint('#b9c0c6', 0.42),
+  paintDark: paint('#343c46', 0.5),
+  base: paint('#1f5686', 0.45),
   blue: std('#2d5d8e', 0.2, 0.5),
   red: std('#c62a20', 0.15, 0.4),
   yellow: std('#e6b521', 0.15, 0.45),
@@ -163,12 +166,17 @@ export interface BoxSpec {
   ry?: number
   /** giro alrededor de z (se aplica antes de trasladar) */
   rz?: number
+  /** radio de los cantos (sin esto, las aristas quedan vivas) */
+  b?: number
 }
 
 /** Varias cajas unidas en una sola geometría (una sola llamada de dibujo). */
 export function boxesGeometry(list: BoxSpec[]) {
-  const gs = list.map(({ p, s, rx = 0, ry = 0, rz = 0 }) => {
-    const g = new THREE.BoxGeometry(...s)
+  const round = list.some((q) => q.b)
+  const gs = list.map(({ p, s, rx = 0, ry = 0, rz = 0, b = 0 }) => {
+    let g: THREE.BufferGeometry = b ? new RoundedBoxGeometry(...s, 2, Math.min(b, Math.min(...s) * 0.49)) : new THREE.BoxGeometry(...s)
+    // las cajas redondeadas no tienen índice: para unirlas, todas tienen que venir igual
+    if (round && g.index) g = g.toNonIndexed()
     if (rz) g.rotateZ(rz)
     if (ry) g.rotateY(ry)
     g.translate(...p)
@@ -272,13 +280,12 @@ export function gearX(teeth: number, r: number, depth: number, hole = 0, inner =
 
 /* ================================================================== componentes genéricos */
 
-/** Caja simple. */
+/** Caja simple, con los cantos apenas matados (como cualquier pieza de verdad: así toman la luz). */
 export function B({ p, s, m, r }: { p: Vec3; s: Vec3; m: THREE.Material; r?: Vec3 }) {
-  return (
-    <mesh position={p} rotation={r} material={m}>
-      <boxGeometry args={s} />
-    </mesh>
-  )
+  const min = Math.min(...s)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const geo = useMemo(() => (min < 0.35 ? new THREE.BoxGeometry(...s) : new RoundedBoxGeometry(...s, 2, Math.min(0.35, min * 0.18))), [s[0], s[1], s[2]])
+  return <mesh position={p} rotation={r} material={m} geometry={geo} />
 }
 
 /** Cilindro con el eje en x. */
@@ -353,7 +360,13 @@ export function Smooth({ p = [0, 0, 0], r = [0, 0, 0], rate = 6, children }: { p
     g.rotation.y += (r[1] - g.rotation.y) * k
     g.rotation.z += (r[2] - g.rotation.z) * k
   })
-  return <group ref={ref}>{children}</group>
+  // la posición de arranque ya queda puesta antes del primer cuadro
+  const start = useRef({ p, r }).current
+  return (
+    <group ref={ref} position={start.p} rotation={start.r}>
+      {children}
+    </group>
+  )
 }
 
 /** Grupo que gira alrededor de x a "speed" rad/s (con arranque y frenado suaves). */
@@ -1522,7 +1535,7 @@ export function PortainsertoAsiento() {
 export function PortainsertoInserto() {
   return (
     <AtInsert y={PORTA.H - PORTA.insT}>
-      <InsertoGeo outline={CNMG} t={PORTA.insT} hole={0.26} />
+      <InsertoGeo outline={CNMG} t={PORTA.insT} hole={0.26} tin />
     </AtInsert>
   )
 }

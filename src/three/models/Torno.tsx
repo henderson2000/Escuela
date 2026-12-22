@@ -1,4 +1,4 @@
-import { useMemo, useRef, type ReactNode } from 'react'
+import { createContext, useContext, useMemo, useRef, type ComponentType, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { RoundedBox } from '@react-three/drei'
@@ -75,12 +75,12 @@ function useRpmPlate() {
     512,
     512,
     (ctx, w, h) => {
-      ctx.fillStyle = '#d9d4c3'
+      ctx.fillStyle = '#232a32'
       ctx.fillRect(0, 0, w, h)
-      ctx.strokeStyle = '#2a2a2a'
+      ctx.strokeStyle = '#aeb8c2'
       ctx.lineWidth = 6
       ctx.strokeRect(8, 8, w - 16, h - 16)
-      ctx.fillStyle = '#1d1d1d'
+      ctx.fillStyle = '#f1f4f6'
       ctx.font = 'bold 40px Arial, sans-serif'
       ctx.textAlign = 'center'
       ctx.fillText('VELOCIDADES  (r.p.m.)', w / 2, 60)
@@ -90,9 +90,9 @@ function useRpmPlate() {
         const row = i % 6
         const x = col === 0 ? w * 0.28 : w * 0.72
         const y = 120 + row * 62
-        ctx.fillStyle = col === 0 ? '#1f4f8a' : '#8a1f1f'
+        ctx.fillStyle = col === 0 ? '#62b4f5' : '#ff9a62'
         ctx.fillText(`${col === 0 ? 'I' : 'II'}-${row + 1}`, x - 70, y)
-        ctx.fillStyle = '#1d1d1d'
+        ctx.fillStyle = '#f1f4f6'
         ctx.fillText(String(r), x + 50, y)
       })
       ctx.beginPath()
@@ -105,17 +105,37 @@ function useRpmPlate() {
   )
 }
 
+/** Chapa con el nombre de la máquina. */
+function useBrandPlate() {
+  return useCanvasTexture(
+    1024,
+    124,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#1f5686'
+      ctx.fillRect(0, 0, w, h)
+      ctx.fillStyle = '#ffffff'
+      ctx.textBaseline = 'middle'
+      ctx.font = 'bold 74px Arial, sans-serif'
+      ctx.fillText('ITS VILLADA', 34, h / 2 + 4)
+      ctx.font = '46px Arial, sans-serif'
+      ctx.textAlign = 'right'
+      ctx.fillText('TORNO 360 × 1000', w - 34, h / 2 + 4)
+    },
+    [],
+  )
+}
+
 function useNortonPlate() {
   return useCanvasTexture(
     512,
     256,
     (ctx, w, h) => {
-      ctx.fillStyle = '#d9d4c3'
+      ctx.fillStyle = '#232a32'
       ctx.fillRect(0, 0, w, h)
-      ctx.strokeStyle = '#2a2a2a'
+      ctx.strokeStyle = '#aeb8c2'
       ctx.lineWidth = 5
       ctx.strokeRect(6, 6, w - 12, h - 12)
-      ctx.fillStyle = '#1d1d1d'
+      ctx.fillStyle = '#f1f4f6'
       ctx.font = 'bold 26px Arial, sans-serif'
       ctx.textAlign = 'center'
       ctx.fillText('CAJA NORTON — AVANCES Y ROSCAS', w / 2, 38)
@@ -219,6 +239,16 @@ function useThreadTexture(repeat: number) {
   }, [t, repeat])
 }
 
+/* ================================================================== volantes */
+
+export type EjeVolante = 'x' | 'r' | 'c'
+/** El simulador reemplaza este grupo por uno que gira con el carro que mueve; en el taller queda quieto. */
+export const GiroVolante = createContext<ComponentType<{ eje: EjeVolante; children: ReactNode }> | null>(null)
+function Volante({ eje, children }: { eje: EjeVolante; children: ReactNode }) {
+  const Giro = useContext(GiroVolante)
+  return Giro ? <Giro eje={eje}>{children}</Giro> : <group>{children}</group>
+}
+
 /* ================================================================== piezas del torno */
 
 function Rack() {
@@ -230,7 +260,7 @@ function Rack() {
   return <mesh geometry={geo} material={M.satin} />
 }
 
-function Bancada() {
+export function Bancada() {
   return (
     <group>
       <BedSection x0={BED_X0} x1={BED_X1} />
@@ -244,7 +274,7 @@ function Bancada() {
   )
 }
 
-function Pedestal({ x0, x1, open }: { x0: number; x1: number; open: boolean }) {
+export function Pedestal({ x0, x1, open }: { x0: number; x1: number; open: boolean }) {
   const geo = useMemo(() => {
     const w = x1 - x0
     const cx = (x0 + x1) / 2
@@ -273,13 +303,13 @@ function Pedestal({ x0, x1, open }: { x0: number; x1: number; open: boolean }) {
   const cx = (x0 + x1) / 2
   return (
     <group>
-      <mesh geometry={geo} material={M.paint} />
+      <mesh geometry={geo} material={M.base} />
       {/* zócalo */}
       <B p={[cx, FLOOR + 2, 0]} s={[x1 - x0 + 2, 4, 40]} m={M.paintDark} />
       {!open && (
         <>
           {/* puerta con manija y rejilla */}
-          <B p={[cx, (FLOOR + 4 + TRAY_Y) / 2, 19.1]} s={[x1 - x0 - 6, TRAY_Y - FLOOR - 12, 0.3]} m={M.paintDark} />
+          <B p={[cx, (FLOOR + 4 + TRAY_Y) / 2, 19.1]} s={[x1 - x0 - 6, TRAY_Y - FLOOR - 12, 0.5]} m={M.base} />
           <B p={[x1 - 6, (FLOOR + TRAY_Y) / 2 + 4, 19.6]} s={[1.2, 6, 0.9]} m={M.black} />
           {[0, 1, 2, 3, 4].map((i) => (
             <B key={i} p={[cx - 4, -70 + i * 2, 19.3]} s={[14, 0.6, 0.12]} m={M.black} />
@@ -290,7 +320,7 @@ function Pedestal({ x0, x1, open }: { x0: number; x1: number; open: boolean }) {
   )
 }
 
-function Bandeja() {
+export function Bandeja() {
   const geo = useMemo(
     () =>
       boxesGeometry([
@@ -306,15 +336,16 @@ function Bandeja() {
 }
 
 /** Cabezal fijo: caja de fundición, palancas selectoras de velocidad, placa de velocidades, visor de aceite. */
-function Cabezal({ rpmIdx }: { rpmIdx: number }) {
+export function Cabezal({ rpmIdx }: { rpmIdx: number }) {
   const plate = useRpmPlate()
+  const brand = useBrandPlate()
   const w = HS.x1 - HS.x0
   const h = HS.top
   const d = HS.z1 - HS.z0
   const gama = rpmIdx < 6 ? -35 * D : 35 * D
   const sel = -60 * D + (rpmIdx % 6) * 24 * D
   const lever = (x: number, y: number, ang: number, color: THREE.Material) => (
-    <group position={[x, y, HS.z1]}>
+    <group position={[x, y, HS.z1 + 0.5]}>
       <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.3]} material={M.black}>
         <cylinderGeometry args={[3.2, 3.2, 0.6, 32]} />
       </mesh>
@@ -331,26 +362,32 @@ function Cabezal({ rpmIdx }: { rpmIdx: number }) {
   return (
     <group>
       <RoundedBox args={[w, h, d]} radius={2.2} smoothness={3} position={[(HS.x0 + HS.x1) / 2, h / 2, (HS.z0 + HS.z1) / 2]} material={M.paint} />
+      {/* panel de mandos grafito, con marco */}
+      <B p={[-73.5, 22.5, HS.z1 + 0.1]} s={[33, 32, 0.9]} m={M.paintDark} />
+      <mesh position={[-73.5, 4.1, HS.z1 + 0.06]}>
+        <planeGeometry args={[30, 3.6]} />
+        <meshStandardMaterial map={brand} roughness={0.4} metalness={0.3} />
+      </mesh>
       {/* tapa superior y tapón de llenado de aceite */}
       <B p={[(HS.x0 + HS.x1) / 2 - 2, h + 0.4, -1]} s={[w - 10, 0.8, d - 8]} m={M.paintDark} />
       <mesh position={[-84, h + 1.6, -8]} material={M.black}>
         <cylinderGeometry args={[1.4, 1.4, 1.6, 16]} />
       </mesh>
       {/* placa de velocidades */}
-      <mesh position={[-60, 31, HS.z1 + 0.05]}>
-        <planeGeometry args={[12, 12]} />
+      <mesh position={[-63.6, 31, HS.z1 + 0.6]}>
+        <planeGeometry args={[10.6, 10.6]} />
         <meshStandardMaterial map={plate} roughness={0.6} />
       </mesh>
       {/* palancas: gama (I / II) y selector de 6 velocidades */}
       {lever(-84, 30, gama, M.red)}
       {lever(-73, 30, sel, M.black)}
       {/* selector del sentido de avance (inversor) */}
-      {lever(-84, 12, rpmIdx >= 0 ? 20 * D : 0, M.black)}
+      {lever(-84, 14, rpmIdx >= 0 ? 20 * D : 0, M.black)}
       {/* visor del nivel de aceite */}
-      <mesh rotation={[Math.PI / 2, 0, 0]} position={[-72, 8, HS.z1 + 0.2]} material={M.steel}>
+      <mesh rotation={[Math.PI / 2, 0, 0]} position={[-72, 13, HS.z1 + 0.7]} material={M.steel}>
         <cylinderGeometry args={[1.8, 1.8, 0.4, 24]} />
       </mesh>
-      <mesh rotation={[Math.PI / 2, 0, 0]} position={[-72, 8, HS.z1 + 0.45]}>
+      <mesh rotation={[Math.PI / 2, 0, 0]} position={[-72, 13, HS.z1 + 0.95]}>
         <cylinderGeometry args={[1.3, 1.3, 0.1, 24]} />
         <meshPhysicalMaterial color="#c79a2c" roughness={0.1} clearcoat={1} />
       </mesh>
@@ -359,7 +396,7 @@ function Cabezal({ rpmIdx }: { rpmIdx: number }) {
 }
 
 /** Husillo: eje hueco de acero templado con la nariz donde se monta el plato. */
-function Husillo() {
+export function Husillo() {
   const geo = useMemo(
     () =>
       revolve(
@@ -391,7 +428,7 @@ function Husillo() {
 }
 
 /** Tablero eléctrico: parada de emergencia, marcha, parada, piloto y llave del refrigerante. */
-function Mando({ on }: { on: boolean }) {
+export function Mando({ on }: { on: boolean }) {
   return (
     <group position={[-56, 10, HS.z1]}>
       <RoundedBox args={[11, 13, 2]} radius={0.5} smoothness={2} position={[0, 0, 1]} material={M.satin} />
@@ -426,7 +463,7 @@ function Mando({ on }: { on: boolean }) {
 }
 
 /** Caja Norton con su placa de avances, la palanca oscilante y los selectores. */
-function Norton() {
+export function Norton() {
   const plate = useNortonPlate()
   const { x0, x1, y0, y1, z0, z1 } = NORTON
   return (
@@ -464,7 +501,7 @@ function Norton() {
 }
 
 /** Tapa de la lira y de las poleas (se abre girando sobre la bisagra trasera). */
-function TapaLira({ open }: { open: boolean }) {
+export function TapaLira({ open }: { open: boolean }) {
   const geo = useMemo(() => {
     const { x0, x1, y0, y1, z0, z1 } = COVER
     const t = 0.9
@@ -663,7 +700,7 @@ function Motor() {
 }
 
 /** Tornillo patrón (rosca cuadrada), barra de avances (hexagonal), barra de mando y soporte del extremo. */
-function TornilloPatron({ speed }: { speed: number }) {
+export function TornilloPatron({ speed }: { speed: number }) {
   const L = RODS.x1 - RODS.x0
   const tex = useThreadTexture(L / 0.6)
   return (
@@ -678,7 +715,7 @@ function TornilloPatron({ speed }: { speed: number }) {
   )
 }
 
-function BarraAvances({ speed }: { speed: number }) {
+export function BarraAvances({ speed }: { speed: number }) {
   const L = RODS.x1 - RODS.x0
   return (
     <group position={[(RODS.x0 + RODS.x1) / 2, RODS.feedY, RODS.z]}>
@@ -691,7 +728,7 @@ function BarraAvances({ speed }: { speed: number }) {
   )
 }
 
-function BarraMando() {
+export function BarraMando() {
   return (
     <group>
       <CylX x0={RODS.x0} x1={RODS.x1} r={0.8} m={M.steel} y={RODS.ctrlY} z={RODS.z} seg={16} />
@@ -702,7 +739,7 @@ function BarraMando() {
 }
 
 /** Delantal: volante del carro, palanca de 3 posiciones, palanca de tuerca partida y palanca de marcha. */
-function Delantal({ avance, tuerca, on }: { avance: Avance; tuerca: boolean; on: boolean }) {
+export function Delantal({ avance, tuerca, on }: { avance: Avance; tuerca: boolean; on: boolean }) {
   const { y0, y1, z0, z1, hw } = APRON
   const tilt = avance === 'cilindrar' ? 0.5 : avance === 'frentear' ? -0.5 : 0
   return (
@@ -714,7 +751,9 @@ function Delantal({ avance, tuerca, on }: { avance: Avance; tuerca: boolean; on:
           <cylinderGeometry args={[1.2, 1.4, 2, 20]} />
         </mesh>
         <group position={[0, 0, 2.2]}>
-          <Handwheel r={6.5} spokes={3} />
+          <Volante eje="x">
+            <Handwheel r={6.5} spokes={3} />
+          </Volante>
         </group>
         <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.4]}>
           <cylinderGeometry args={[2.4, 2.4, 0.8, 40]} />
@@ -759,13 +798,13 @@ function Delantal({ avance, tuerca, on }: { avance: Avance; tuerca: boolean; on:
 }
 
 /** Carro longitudinal (puente y alas que apoyan sobre las guías exteriores). */
-function CarroLongitudinal() {
+export function CarroLongitudinal() {
   const geo = useMemo(
     () =>
       boxesGeometry([
-        { p: [0, 3.35, (-19 + APRON.z1) / 2], s: [18, 3.3, 19 + APRON.z1] },
-        { p: [0, 3.35, 14.2], s: [38, 3.3, 8.6] },
-        { p: [0, 3.0, -14], s: [38, 4.0, 8] },
+        { p: [0, 3.35, (-19 + APRON.z1) / 2], s: [18, 3.3, 19 + APRON.z1], b: 0.5 },
+        { p: [0, 3.35, 14.2], s: [38, 3.3, 8.6], b: 0.6 },
+        { p: [0, 3.0, -14], s: [38, 4.0, 8], b: 0.6 },
         // guía cola de milano del transversal
         { p: [0, 5.3, 2], s: [10, 0.6, 40] },
       ]),
@@ -784,30 +823,35 @@ function CarroLongitudinal() {
   )
 }
 
-/** Carro transversal: el carro se mueve (cz) y el volante con nonio queda en el carro longitudinal. */
-function CarroTransversal({ cz }: { cz: number }) {
-  const dial = useDialTexture()
+/** Mesa del carro transversal (lo que se mueve con el volante). */
+export function MesaTransversal() {
   const geo = useMemo(
     () =>
       boxesGeometry([
-        { p: [0, 6.5, -10], s: [16, 3, 24] },
+        { p: [0, 6.5, -10], s: [16, 3, 24], b: 0.5 },
         { p: [0, 7.9, -10], s: [12, 0.4, 22] },
       ]),
     [],
   )
   return (
     <group>
-      <Smooth p={[0, 0, cz]}>
-        <mesh geometry={geo} material={M.paint} />
+        <mesh geometry={geo} material={M.steel} />
         {/* tornillos de la regla de ajuste (chaveta) */}
         {[-18, -10, -2].map((z) => (
           <mesh key={z} position={[8.05, 6.5, z]} rotation={[0, 0, Math.PI / 2]} material={M.steel}>
             <cylinderGeometry args={[0.45, 0.45, 0.4, 6]} />
           </mesh>
         ))}
-      </Smooth>
-      {/* volante con nonio graduado */}
+    </group>
+  )
+}
+
+/** Volante del transversal con su nonio graduado: queda en el carro longitudinal. */
+export function VolanteTransversal() {
+  const dial = useDialTexture()
+  return (
       <group position={[0, 6.5, APRON.z1 + 1.5]}>
+       <Volante eje="r">
         <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 1.2]}>
           <cylinderGeometry args={[2.0, 2.0, 2.4, 48]} />
           <meshStandardMaterial map={dial} metalness={0.8} roughness={0.35} />
@@ -815,48 +859,64 @@ function CarroTransversal({ cz }: { cz: number }) {
         <group position={[0, 0, 3.2]}>
           <Handwheel r={4.2} spokes={3} />
         </group>
+       </Volante>
       </group>
+  )
+}
+
+/** Carro transversal: el carro se mueve (cz) y el volante con nonio queda en el carro longitudinal. */
+export function CarroTransversal({ cz }: { cz: number }) {
+  return (
+    <group>
+      <Smooth p={[0, 0, cz]}>
+        <MesaTransversal />
+      </Smooth>
+      <VolanteTransversal />
     </group>
   )
 }
 
-/** Carro superior (charriot): base giratoria graduada, guías, y su volante. */
-function Charriot({ cz, ang }: { cz: number; ang: number }) {
+/** Plataforma giratoria graduada del charriot (fija a la mesa transversal). */
+export function CharriotPlataforma() {
   const scale = useSwivelScale()
+  return (
+    <group>
+      <mesh position={[0, 8.6, 0]}>
+        <cylinderGeometry args={[7, 7, 1.2, 64]} />
+        <meshStandardMaterial map={scale} metalness={0.8} roughness={0.35} />
+      </mesh>
+      {/* tuercas de fijación del giro (adelante y atrás) */}
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[0, 9.0, s * 7.6]} material={M.steel}>
+          <cylinderGeometry args={[0.9, 0.9, 1.4, 6]} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+/** Base del charriot con sus guías y el volante. */
+export function CharriotBase() {
   const dial = useDialTexture(50, 10)
   const geo = useMemo(
     () =>
       boxesGeometry([
-        { p: [0, 10.2, 0], s: [18, 2, 9] },
-        { p: [0, 12.1, 0], s: [12, 1.8, 8] },
-        { p: [10.5, 10.4, 0], s: [3, 2.4, 3.6] },
+        { p: [0, 10.2, 0], s: [18, 2, 9], b: 0.4 },
+        { p: [10.5, 10.4, 0], s: [3, 2.4, 3.6], b: 0.4 },
       ]),
     [],
   )
   return (
-    <group position={[0, 0, cz]}>
-      <Smooth p={[0, 0, 0]}>
-        {/* plataforma giratoria graduada */}
-        <mesh position={[0, 8.6, 0]}>
-          <cylinderGeometry args={[7, 7, 1.2, 64]} />
-          <meshStandardMaterial map={scale} metalness={0.8} roughness={0.35} />
-        </mesh>
-        {/* tuercas de fijación del giro (adelante y atrás) */}
-        {[-1, 1].map((s) => (
-          <mesh key={s} position={[0, 9.0, s * 7.6]} material={M.steel}>
-            <cylinderGeometry args={[0.9, 0.9, 1.4, 6]} />
-          </mesh>
-        ))}
-      </Smooth>
-      <Smooth r={[0, -ang * D, 0]}>
-        <mesh geometry={geo} material={M.paint} />
-        <mesh position={[0, 9.25, 0]} material={M.steel}>
-          <cylinderGeometry args={[4.6, 4.6, 0.1, 6]} />
-        </mesh>
-        {/* índice sobre la escala */}
-        <B p={[0, 9.0, 7.05]} s={[0.25, 0.7, 0.2]} m={M.red} r={[0, 0, 0]} />
-        {/* volante del charriot con su tambor */}
-        <group position={[13.2, 10.4, 0]} rotation={[0, Math.PI / 2, 0]}>
+    <group>
+      <mesh geometry={geo} material={M.paint} />
+      <mesh position={[0, 9.25, 0]} material={M.steel}>
+        <cylinderGeometry args={[4.6, 4.6, 0.1, 6]} />
+      </mesh>
+      {/* índice sobre la escala */}
+      <B p={[0, 9.0, 7.05]} s={[0.25, 0.7, 0.2]} m={M.red} />
+      {/* volante del charriot con su tambor */}
+      <group position={[13.2, 10.4, 0]} rotation={[0, Math.PI / 2, 0]}>
+        <Volante eje="c">
           <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.6]}>
             <cylinderGeometry args={[1.5, 1.5, 1.2, 40]} />
             <meshStandardMaterial map={dial} metalness={0.8} roughness={0.35} />
@@ -864,20 +924,38 @@ function Charriot({ cz, ang }: { cz: number; ang: number }) {
           <group position={[0, 0, 1.8]}>
             <Handwheel r={3.2} spokes={2} />
           </group>
-        </group>
+        </Volante>
+      </group>
+    </group>
+  )
+}
+
+/** Carrito superior del charriot: corre sobre la base y lleva la torre. */
+export function CharriotCarrito() {
+  return <B p={[0, 12.1, 0]} s={[12, 1.8, 8]} m={M.steel} />
+}
+
+/** Carro superior (charriot): base giratoria graduada, guías, y su volante. */
+export function Charriot({ cz, ang }: { cz: number; ang: number }) {
+  return (
+    <group position={[0, 0, cz]}>
+      <CharriotPlataforma />
+      <Smooth r={[0, -ang * D, 0]}>
+        <CharriotBase />
+        <CharriotCarrito />
       </Smooth>
     </group>
   )
 }
 
 /** Torre portaherramientas de 4 posiciones con el portainsertos en el lado izquierdo. */
-function TorrePortaherramientas({ cz }: { cz: number }) {
+export function TorrePortaherramientas({ cz, tool }: { cz: number; tool?: ReactNode }) {
   const geo = useMemo(
     () =>
       boxesGeometry([
-        { p: [0, 14, 0], s: [10, 2, 10] },
-        { p: [0, 16.7, 0], s: [3.2, 3.4, 3.2] },
-        { p: [0, 19.9, 0], s: [10, 3, 10] },
+        { p: [0, 14, 0], s: [10, 2, 10], b: 0.35 },
+        { p: [0, 16.7, 0], s: [3.2, 3.4, 3.2], b: 0.2 },
+        { p: [0, 19.9, 0], s: [10, 3, 10], b: 0.4 },
       ]),
     [],
   )
@@ -904,21 +982,30 @@ function TorrePortaherramientas({ cz }: { cz: number }) {
       <mesh position={[0, 22.4, 0]} material={M.steel}>
         <cylinderGeometry args={[1.0, 1.2, 2.0, 16]} />
       </mesh>
-      <group position={[0, 23, 0]} rotation={[0, 0, -Math.PI / 2 + 0.25]}>
+      <group position={[0, 23, 0]} rotation={[0, -0.95, -Math.PI / 2 + 0.25]}>
         <Lever len={8} r={0.45} knob={0.9} />
       </group>
       {/* suplemento y portainsertos: la punta queda a la altura del eje */}
       <B p={[-3.25, 15.5, -1.5]} s={[3.0, 1.0, 13]} m={M.satin} />
       <group position={[-3.25, 16, -8.85]} rotation={[0, Math.PI / 2, 0]}>
-        <Portainserto />
+        {tool ?? <Portainserto />}
       </group>
     </group>
   )
 }
 
 /** Refrigerante: manguera articulada sobre el carro (boquilla apuntando a la herramienta). */
-function ManagueraArticulada() {
-  const pts: Vec3[] = [
+export function ManagueraArticulada({ atras = false }: { atras?: boolean }) {
+  // "atras": la boquilla viene de atrás de la pieza y deja ver el corte
+  const pts: Vec3[] = atras
+    ? [
+        [7, 5.2, -17],
+        [7.5, 16, -18],
+        [6, 24, -15],
+        [2, 25, -10],
+        [-2.5, 22.5, -6],
+      ]
+    : [
     [7, 5.2, -17],
     [7, 18, -16],
     [5, 28, -10],
@@ -947,7 +1034,7 @@ function ManagueraArticulada() {
   )
 }
 
-function Bomba({ xc }: { xc: number }) {
+export function Bomba({ xc }: { xc: number }) {
   return (
     <group>
       <group position={[76, TRAY_Y - 6, -21.5]}>
@@ -975,7 +1062,7 @@ function Bomba({ xc }: { xc: number }) {
 }
 
 /** Protección del plato (pantalla transparente abisagrada sobre el cabezal). */
-function Proteccion() {
+export function Proteccion() {
   const t0 = -0.08 * Math.PI
   const t1 = 0.72 * Math.PI
   const { shell, arcs } = useMemo(() => {
@@ -1005,7 +1092,7 @@ function Proteccion() {
 }
 
 /** Contrapunta: base, cuerpo, cañón (manguito), volante y palancas de bloqueo. */
-function Contrapunta({ qe, empty }: { qe: number; empty: boolean }) {
+export function Contrapunta({ qe, empty }: { qe: number; empty: boolean }) {
   const scale = useDialTexture(100, 10, '#d9dbde')
   return (
     <group>
@@ -1090,7 +1177,7 @@ function Pieza({ x0, x1, r, toolX, tipR, centerL, centerR }: { x0: number; x1: n
 /* ------------------------------------------------------------------ seguridad y comodidad del puesto */
 
 /** Lámpara de trabajo de brazo articulado, atornillada atrás del cabezal, iluminando la zona de corte. */
-function LamparaTrabajo({ on }: { on: boolean }) {
+export function LamparaTrabajo({ on }: { on: boolean }) {
   const base: [number, number, number] = [-58, HS.top, -14]
   const codo: [number, number, number] = [-56, HS.top + 22, -12]
   const cabeza: [number, number, number] = [-36, HS.top + 14, 2]
@@ -1123,8 +1210,107 @@ function LamparaTrabajo({ on }: { on: boolean }) {
   )
 }
 
+/** Protector trasero contra salpicaduras: chapa plegada detrás de toda la bancada. */
+export function ProtectorTrasero() {
+  const geo = useMemo(
+    () =>
+      boxesGeometry([
+        { p: [21, 7, -25.2], s: [139, 74, 0.8], b: 0.2 },
+        { p: [21, 44, -23.6], s: [139, 1.2, 4], b: 0.3 },
+        { p: [-48, 7, -23.4], s: [1, 74, 4.4], b: 0.2 },
+        { p: [90, 7, -23.4], s: [1, 74, 4.4], b: 0.2 },
+      ]),
+    [],
+  )
+  return (
+    <group>
+      <mesh geometry={geo} material={M.paint} />
+      {/* refuerzos plegados y franja azul */}
+      {[-13, 21, 55].map((x) => (
+        <B key={x} p={[x, 7, -24.7]} s={[1.6, 70, 0.6]} m={M.paint} />
+      ))}
+      <B p={[21, 38, -24.72]} s={[137, 3, 0.36]} m={M.base} />
+    </group>
+  )
+}
+
+const dro = (v: number) => (v < 0 ? '-' : ' ') + Math.abs(v).toFixed(2).replace('.', ',').padStart(7, ' ')
+
+/** Dibuja la pantalla del visor digital: diámetro (X), posición a lo largo (Z) y rpm. */
+export function drawDro(ctx: CanvasRenderingContext2D, w: number, h: number, x: number, z: number, rpm: number) {
+  ctx.fillStyle = '#1b2027'
+  ctx.fillRect(0, 0, w, h)
+  const rows: [string, string][] = [
+    ['X Ø', dro(x)],
+    ['Z', dro(z)],
+  ]
+  rows.forEach(([k, v], i) => {
+    const y = 18 + i * 84
+    ctx.fillStyle = '#04110d'
+    ctx.fillRect(96, y, w - 116, 72)
+    ctx.fillStyle = '#e8edf2'
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'middle'
+    ctx.font = 'bold 36px Arial, sans-serif'
+    ctx.fillText(k, 18, y + 38)
+    ctx.fillStyle = '#57f2a4'
+    ctx.textAlign = 'right'
+    ctx.font = 'bold 64px "Courier New", monospace'
+    ctx.fillText(v, w - 30, y + 40)
+  })
+  ctx.fillStyle = '#9fb0c0'
+  ctx.textAlign = 'left'
+  ctx.font = 'bold 28px Arial, sans-serif'
+  ctx.fillText('mm', 20, h - 34)
+  ctx.textAlign = 'right'
+  ctx.fillText(`${rpm} r.p.m.`, w - 24, h - 34)
+}
+
+/** Carcasa del visor digital, con su brazo desde el protector trasero. La pantalla va aparte. */
+export function VisorCuerpo({ screen }: { screen: ReactNode }) {
+  return (
+    <group>
+      <Wire
+        points={[
+          [4, 44, -23],
+          [4, 58, -23],
+          [4, 60, -20],
+          [4, 60, -15],
+        ]}
+        radius={1}
+        color="#c3c9cf"
+        metalness={0.7}
+        roughness={0.35}
+        smooth={0.3}
+      />
+      <group position={[4, 58, -12]} rotation={[0.12, 0, 0]}>
+        <RoundedBox args={[30, 17, 5]} radius={1.2} smoothness={3} material={M.paintDark} />
+        <group position={[-3.4, 0, 2.56]}>{screen}</group>
+        {/* teclado */}
+        {Array.from({ length: 12 }, (_, i) => (
+          <B key={i} p={[9.6 + (i % 3) * 1.9, 4.6 - Math.floor(i / 3) * 2.6, 2.6]} s={[1.4, 1.8, 0.5]} m={i === 11 ? M.red : M.satin} />
+        ))}
+      </group>
+    </group>
+  )
+}
+
+function Visor({ x, z, rpm }: { x: number; z: number; rpm: number }) {
+  const tex = useCanvasTexture(512, 256, (ctx, w, h) => drawDro(ctx, w, h, x, z, rpm), [x, z, rpm])
+  return (
+    <VisorCuerpo
+      screen={
+        <mesh>
+          <planeGeometry args={[21, 14]} />
+          <meshStandardMaterial map={tex} emissiveMap={tex} emissive="#ffffff" emissiveIntensity={0.7} roughness={0.2} />
+        </mesh>
+      }
+    />
+  )
+}
+
 /** Carteles de seguridad pegados en la puerta del pie derecho. */
-function CartelesSeguridad() {
+export function CartelesSeguridad() {
   const tex = useCanvasTexture(
     512,
     400,
@@ -1192,6 +1378,12 @@ export function TornoModel(p: TornoParams) {
       </Part>
       <Part id="lampara" offset={[0, 24, -10]} labelAt={[-56, HS.top + 26, -12]}>
         <LamparaTrabajo on={p.on} />
+      </Part>
+      <Part id="protector" offset={[0, 0, -26]} labelAt={[62, 40, -22]}>
+        <ProtectorTrasero />
+      </Part>
+      <Part id="visor" offset={[0, 16, -8]} labelAt={[4, 70, -12]}>
+        <Visor x={L.tipR * 20} z={(L.toolX - L.jawsFront) * 10} rpm={p.on ? rpm : 0} />
       </Part>
       <Part id="motor" offset={[0, -14, 30]} labelAt={[-76, -44, 0]}>
         <Motor />

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { FEEDS, LatheSim, MATERIALS, MISSIONS, SPEEDS, STOCK_L, STOCK_R, checkMission, targetDiameter, type Check, type Axis, type Incident, type MaterialId, type Mission } from './engine'
+import { FEEDS, LatheSim, MATERIALS, MISSIONS, SPEEDS, STOCK_L, STOCK_R, checkMission, type Check, type Axis, type Incident, type MaterialId, type Mission } from './engine'
 import { TornoScene, type CamView } from './TornoScene'
 import { Volante } from './Volante'
 import './tornosim.css'
@@ -473,54 +473,121 @@ function Meter({ label, value, bad, hot }: { label: string; value: number; bad?:
 }
 
 /** plano de la pieza: lo pedido (línea de trazos) y cómo está ahora (relleno) */
+/** Plano de la pieza como una hoja de dibujo técnico: vista con cotas y tolerancias, eje, rugosidad y rótulo. */
 function Plano({ sim, mission }: { sim: LatheSim; mission: Mission | null }) {
   useWatch(() => [sim.version, sim.x.toFixed(1), sim.rad.toFixed(1)].join(), 200)
-  const W = 300
-  const H = 150
-  const k = 2.9 // px por mm
-  const x0 = 14
-  const cy = H / 2
+  const W = 420
+  const H = 256
+  const k = 3.5 // px por mm
+  const x0 = 46
+  const cy = 88
   const X = (x: number) => x0 + x * k
   const Y = (r: number) => cy - r * k
-  // pieza actual
+  const n1 = (v: number) => String(v).replace('.', ',')
+  // pieza como está ahora
   let d = `M ${X(0)} ${cy}`
   for (let x = 0; x <= STOCK_L; x += 0.5) d += ` L ${X(x)} ${Y(sim.diameterAt(x) / 2)}`
   d += ` L ${X(STOCK_L)} ${cy} Z`
   const dm = d.replace(/L ([\d.]+) ([\d.-]+)/g, (_, a, b) => `L ${a} ${2 * cy - Number(b)}`)
-  // pedido
-  let t = ''
-  if (mission) {
-    t = `M ${X(0)} ${Y(targetDiameter(mission, 0.01) / 2)}`
-    for (let x = 0; x <= mission.length; x += 0.25) t += ` L ${X(x)} ${Y(targetDiameter(mission, x) / 2)}`
-    t += ` L ${X(mission.length)} ${cy}`
-  }
-  const cotas: { x0: number; x1: number; d: number }[] = []
+  // tramos pedidos, desde el plato hacia la punta
+  const tramos: { x0: number; x1: number; d: number; paso: boolean }[] = []
   if (mission) {
     let end = mission.length
     for (const s of mission.steps) {
-      cotas.push({ x0: end - s.len, x1: end, d: s.d })
+      tramos.unshift({ x0: end - s.len, x1: end, d: s.d, paso: true })
       end -= s.len
     }
+    if (end > 0) tramos.unshift({ x0: 0, x1: end, d: 2 * STOCK_R, paso: false })
   }
+  let perfil = ''
+  if (tramos.length) {
+    perfil = `M ${X(0)} ${Y(tramos[0].d / 2)}`
+    for (const t of tramos) perfil += ` L ${X(t.x0)} ${Y(t.d / 2)} L ${X(t.x1)} ${Y(t.d / 2)}`
+    for (const t of [...tramos].reverse()) perfil += ` L ${X(t.x1)} ${Y(-t.d / 2)} L ${X(t.x0)} ${Y(-t.d / 2)}`
+    perfil += ' Z'
+  }
+  const abajo = Y(-STOCK_R)
+  const cotaH = (xa: number, xb: number, y: number, txt: string, key: string) => (
+    <g key={key} className="ts-cota">
+      <path d={`M ${X(xa)} ${abajo + 3} V ${y + 4} M ${X(xb)} ${abajo + 3} V ${y + 4} M ${X(xa)} ${y} H ${X(xb)}`} />
+      <path className="flecha" d={`M ${X(xa)} ${y} l 8 -2.4 v 4.8 Z M ${X(xb)} ${y} l -8 -2.4 v 4.8 Z`} />
+      <text x={(X(xa) + X(xb)) / 2} y={y - 3.5} textAnchor="middle">
+        {txt}
+      </text>
+    </g>
+  )
   return (
-    <svg className="ts-plano" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Plano de la pieza">
-      <rect x={0} y={cy - STOCK_R * k - 8} width={x0} height={STOCK_R * k * 2 + 16} fill="#3a4250" />
-      <path d={d} fill="#9aa8bd55" stroke="#c7d2e0" strokeWidth={1} />
-      <path d={dm} fill="#9aa8bd55" stroke="#c7d2e0" strokeWidth={1} />
-      <line x1={0} y1={cy} x2={W} y2={cy} stroke="#36c2ff" strokeDasharray="8 3 2 3" strokeWidth={0.8} />
-      {mission && <path d={t} fill="none" stroke="#ffb020" strokeWidth={1.6} strokeDasharray="5 3" />}
-      {mission && (
-        <text x={X(mission.length) - 2} y={H - 4} textAnchor="end" className="ts-cota">
-          largo {mission.length}
-        </text>
-      )}
-      {cotas.map((c) => (
-        <text key={c.x0} x={X((c.x0 + c.x1) / 2)} y={Y(c.d / 2) - 4} textAnchor="middle" className="ts-cota">
-          Ø{c.d} × {c.x1 - c.x0}
-        </text>
+    <svg className="ts-plano" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={mission ? `Plano: ${mission.desc}` : 'Dibujo de la pieza'}>
+      <defs>
+        <pattern id="ts-rayado" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <path d="M 0 0 V 5" stroke="#7b8894" strokeWidth="1" />
+        </pattern>
+      </defs>
+      <rect x="6" y="6" width={W - 12} height={H - 12} className="marco" />
+      {/* mordazas del plato */}
+      <rect x={16} y={cy - STOCK_R * k - 9} width={x0 - 16} height={9} fill="url(#ts-rayado)" stroke="#7b8894" />
+      <rect x={16} y={cy + STOCK_R * k} width={x0 - 16} height={9} fill="url(#ts-rayado)" stroke="#7b8894" />
+      <path d={d} className="hecho" />
+      <path d={dm} className="hecho" />
+      {perfil && <path d={perfil} className="contorno" />}
+      {tramos.slice(1).map((t) => (
+        <path key={t.x0} d={`M ${X(t.x0)} ${Y(Math.max(t.d, tramos[tramos.indexOf(t) - 1].d) / 2)} V ${Y(-Math.max(t.d, tramos[tramos.indexOf(t) - 1].d) / 2)}`} className="contorno" />
       ))}
+      <line x1={12} y1={cy} x2={W - 14} y2={cy} className="eje" />
+      {/* diámetros */}
+      {tramos.map((t) => {
+        const x = t.x0 + (t.x1 - t.x0) * 0.62
+        return (
+          <g key={t.x0} className="ts-cota">
+            <path d={`M ${X(x)} ${Y(t.d / 2)} V ${Y(-t.d / 2)}`} />
+            <path className="flecha" d={`M ${X(x)} ${Y(t.d / 2)} l -2.4 8 h 4.8 Z M ${X(x)} ${Y(-t.d / 2)} l -2.4 -8 h 4.8 Z`} />
+            <text transform={`translate(${X(x) - 4} ${cy + (t.paso ? 0 : 0)}) rotate(-90)`} textAnchor="middle" className="fondo">
+              {t.paso ? `Ø${t.d} ±${n1(mission!.tolD)}` : `Ø${t.d}`}
+            </text>
+          </g>
+        )
+      })}
+      {mission && tramos.filter((t) => t.paso).map((t) => cotaH(t.x0, t.x1, abajo + 17, n1(t.x1 - t.x0), `l${t.x0}`))}
+      {mission && cotaH(0, mission.length, abajo + 34, `${n1(mission.length)} ±${n1(mission.tolL)}`, 'total')}
+      {/* rugosidad general */}
+      {mission && (
+        <g className="ts-cota">
+          <path d={`M ${W - 52} 24 l 5 9 l 9 -17 h 20`} />
+          <text x={W - 36} y={27}>
+            3,2
+          </text>
+        </g>
+      )}
       {/* posición de la cuchilla */}
-      {sim.x <= STOCK_L + 10 && sim.rad < STOCK_R + 10 && <circle cx={X(sim.x)} cy={Y(sim.rad)} r={2.5} fill="#ff5a5a" />}
+      {sim.x <= STOCK_L + 14 && sim.rad < STOCK_R + 4 && <path d={`M ${X(sim.x)} ${2 * cy - Y(sim.rad)} l 3 13 h 9 v -9 Z`} className="cuchilla" />}
+      {/* rótulo */}
+      <g className="rotulo">
+        <path d={`M 6 ${H - 42} H ${W - 6} M 6 ${H - 24} H ${W - 6} M 150 ${H - 42} V ${H - 6} M 268 ${H - 42} V ${H - 6} M 340 ${H - 42} V ${H - 6}`} />
+        <text x="12" y={H - 29} className="fuerte">
+          ITS VILLADA
+        </text>
+        <text x="12" y={H - 11}>
+          Taller de Torno
+        </text>
+        <text x="156" y={H - 29} className="fuerte">
+          {mission ? mission.name.replace(/^\d+ · /, '') : 'Trabajo libre'}
+        </text>
+        <text x="156" y={H - 11}>
+          {MATERIALS[sim.material].name}
+        </text>
+        <text x="274" y={H - 29}>
+          Esc. 1:1
+        </text>
+        <text x="274" y={H - 11}>
+          Cotas mm
+        </text>
+        <text x="346" y={H - 29}>
+          Plano
+        </text>
+        <text x="346" y={H - 11} className="fuerte">
+          {mission ? `T-0${MISSIONS.indexOf(mission) + 1}` : '—'}
+        </text>
+      </g>
     </svg>
   )
 }
