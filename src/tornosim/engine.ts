@@ -626,7 +626,11 @@ export class LatheSim {
     for (let k = 0; k < n; k++) {
       const x = this.tailX - (this.quill + paso)
       if (paso > 0 && x < this.length()) {
-        if (x < -12) return cut
+        if (x < -12) {
+          this.pending.q = 0
+          this.log('aviso', 'La broca ya pasó de lado a lado: sacala girando el volante para afuera.', 'pasante', 6000)
+          return cut
+        }
         if (this.length() - x > DRILL_L) {
           this.log('aviso', 'La broca no es más larga: el portabrocas ya está por tocar la pieza.', 'broca-corta', 4000)
           this.pending.q = 0
@@ -1146,7 +1150,7 @@ export function checkMission(sim: LatheSim, m: Mission): { checks: Check[]; scor
       cilindro(`Fondo de la ranura Ø${s.d}`, s.d, m.tolD, x0 + 0.8, x1 - 0.8)
       const okA = Math.abs(ancho - s.len) <= m.tolL + 1e-6
       checks.push({ label: 'Ancho de la ranura', want: `${coma(s.len)} ± ${coma(m.tolL)}`, got: ancho ? coma(ancho, 2) : 'no hay ranura', ok: okA, hint: okA ? undefined : ancho < s.len ? 'Falta ensancharla: correte y volvé a entrar.' : 'Quedó más ancha de lo pedido.', dim: true })
-      const pos = L - (b + STEP / 2)
+      const pos = L - b
       const okP = ancho > 0 && Math.abs(pos - (m.length - x1)) <= m.tolL + STEP
       checks.push({ label: 'Distancia de la ranura a la punta', want: `${coma(m.length - x1)} ± ${coma(m.tolL)}`, got: ancho ? coma(pos, 2) : '—', ok: okP, dim: true })
     } else {
