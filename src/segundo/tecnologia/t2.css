@@ -10,18 +10,44 @@
   min-width: 560px;
 }
 .t2-micro .sleeve {
-  fill: #cfd6de;
+  fill: var(--m-cil, #cfd6de);
+}
+.t2-micro {
+  min-width: 700px;
+}
+.t2-micro .frame {
+  fill: var(--m-arco, #1f4f7d);
+  stroke: #10283f;
+}
+.t2-micro .mol {
+  fill: var(--m-mol, none);
+}
+.t2-micro .ring {
+  stroke: #3f4852;
+  stroke-width: 2;
+  opacity: 0.7;
+}
+.t2-micro .bevel {
+  fill: #fff;
+  opacity: 0.22;
+}
+.t2-micro .shine,
+.t2-gonio .shine {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+  opacity: 0.45;
 }
 .t2-micro .fiel {
   stroke: #111827;
   stroke-width: 1.4;
 }
 .t2-micro .thimble {
-  fill: #b5bec9;
+  fill: var(--m-tam, #b5bec9);
   stroke: #64748b;
 }
 .t2-micro .ratchet {
-  fill: #8a95a3;
+  fill: var(--m-tam, #8a95a3);
 }
 .t2-micro .tick,
 .t2-gonio .tick {
@@ -51,10 +77,10 @@
   font-size: 10px;
 }
 .t2-gonio .disc {
-  fill: #d6dbe1;
+  fill: var(--m-sat, #d6dbe1);
 }
 .t2-gonio .vernier {
-  fill: #aeb7c2;
+  fill: var(--m-nonio, #aeb7c2);
   stroke: #64748b;
 }
 .t2-gonio-row {

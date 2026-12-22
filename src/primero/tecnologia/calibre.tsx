@@ -1,5 +1,5 @@
 // Simulador de calibre con nonio de 1/10, 1/20 y 1/50 (Educación Tecnológica, 1er año).
-import { useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Field, Readout, Segmented, Slider, Toggle } from "../../components/ui";
 import "./t1.css";
 
@@ -81,6 +81,9 @@ export function CalibreSvg({
       {/* regla fija */}
       <rect x={0} y={225} width={BE} height={153} className="beam" />
       <rect x={4} y={240} width={BE - 8} height={122} className="scale" />
+      {/* brillo del canto y ranura de la varilla */}
+      <line x1={3} x2={BE - 3} y1={229} y2={229} className="glint" />
+      <line x1={3} x2={BE - 3} y1={371} y2={371} className="groove" />
       <text x={X0 - 110} y={300} className="brand" textAnchor="middle">
         cm
       </text>
@@ -118,6 +121,7 @@ export function CalibreSvg({
         className="jaw light"
       />
       <rect x={FJ - 52} y={695} width={52} height={98} className="insert" />
+      <line x1={FJ - 2} x2={FJ - 2} y1={455} y2={793} className="glint" />
       {/* corredera */}
       <g
         className={interactive ? "grab" : ""}
@@ -143,10 +147,15 @@ export function CalibreSvg({
           height={55}
           className="jaw"
         />
-        <circle cx={SL + bodyW - 75} cy={440} r={62} className="wheel" />
+        {/* sombra que la corredera deja sobre la regla */}
+        <rect x={SL - 8} y={250} width={bodyW + 20} height={16} className="cast" />
+        <rect x={SL + bodyW} y={226} width={14} height={150} className="cast" />
+        <circle cx={SL + bodyW - 75} cy={440} r={62} className="wheel knurled" />
         <circle cx={SL + bodyW - 75} cy={440} r={50} className="wheel in" />
+        <circle cx={SL + bodyW - 75} cy={440} r={13} className="wheel hub" />
         <rect x={SL} y={170} width={bodyW} height={80} className="body" />
         <rect x={SL} y={170} width={bodyW} height={9} className="rim" />
+        <line x1={SL + 3} x2={SL + bodyW - 3} y1={183} y2={183} className="glint" />
         <rect
           x={SL + bodyW / 2 - 12}
           y={150}
@@ -176,6 +185,8 @@ export function CalibreSvg({
           className="body"
         />
         <rect x={SL - 6} y={416} width={bodyW + 6} height={9} className="rim" />
+        {/* canto biselado donde está grabado el nonio */}
+        <line x1={SL - 4} x2={SL + bodyW - 2} y1={352} y2={352} className="glint" />
         {Array.from({ length: n + 1 }, (_, i) => {
           const x = VZ + i * step * k;
           const long = n === 10 || i % 5 === 0 || (n === 20 && i % 2 === 0);
@@ -248,6 +259,11 @@ export function CalibreSvg({
       ref={svgRef}
       viewBox="0 0 1840 900"
       className={`t1-cal ${interactive ? "live" : ""}`}
+      style={
+        Object.fromEntries(
+          ["beam", "satin", "body", "jaw", "dark", "wheel", "knurl"].map((x) => [`--cal-${x}`, `url(#${gid}-${x})`]),
+        ) as CSSProperties
+      }
       role={interactive ? "slider" : "img"}
       aria-label={`Calibre marcando ${fmt(value, d)} mm`}
       aria-valuenow={interactive ? value : undefined}
@@ -278,6 +294,47 @@ export function CalibreSvg({
         <clipPath id={`${gid}-clip`} clipPathUnits="userSpaceOnUse">
           <circle cx={lx} cy={ly} r={LR} />
         </clipPath>
+        {/* acabados: van una sola vez aunque la lupa repita el dibujo */}
+        <linearGradient id={`${gid}-beam`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#f6f7f9" />
+          <stop offset="0.07" stopColor="#aab0b8" />
+          <stop offset="0.5" stopColor="#c9ced4" />
+          <stop offset="0.93" stopColor="#9aa1aa" />
+          <stop offset="1" stopColor="#6d747d" />
+        </linearGradient>
+        <linearGradient id={`${gid}-satin`} x1="0" y1="0" x2="1" y2="0.12">
+          <stop offset="0" stopColor="#e4e7eb" />
+          <stop offset="0.22" stopColor="#f5f6f8" />
+          <stop offset="0.45" stopColor="#dde1e6" />
+          <stop offset="0.7" stopColor="#f3f5f7" />
+          <stop offset="1" stopColor="#dadee3" />
+        </linearGradient>
+        <linearGradient id={`${gid}-body`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fbfcfd" />
+          <stop offset="0.25" stopColor="#dfe3e8" />
+          <stop offset="1" stopColor="#c3c9d0" />
+        </linearGradient>
+        <linearGradient id={`${gid}-jaw`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#8d949d" />
+          <stop offset="0.35" stopColor="#c6cbd2" />
+          <stop offset="0.7" stopColor="#dfe3e7" />
+          <stop offset="1" stopColor="#a5acb5" />
+        </linearGradient>
+        <linearGradient id={`${gid}-dark`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#565d66" />
+          <stop offset="0.5" stopColor="#8b929b" />
+          <stop offset="1" stopColor="#5d646d" />
+        </linearGradient>
+        <radialGradient id={`${gid}-wheel`} cx="0.36" cy="0.3" r="0.8">
+          <stop offset="0" stopColor="#f4f6f8" />
+          <stop offset="0.5" stopColor="#b4bac2" />
+          <stop offset="1" stopColor="#6c737c" />
+        </radialGradient>
+        <pattern id={`${gid}-knurl`} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="7" height="7" fill="#aab0b8" />
+          <path d="M0 0H7M0 0V7" stroke="#565d66" strokeWidth="2.4" />
+          <path d="M2.6 2.6H6M2.6 2.6V6" stroke="#eef1f4" strokeWidth="1" />
+        </pattern>
       </defs>
       {art}
       {lupa && (
@@ -296,7 +353,7 @@ export function CalibreSvg({
               y={ly - LR}
               width={LR * 2}
               height={LR * 2}
-              fill="#fff"
+              fill="#f7f8fa"
             />
             <g
               transform={`translate(${lx} ${ly}) scale(${ZOOM}) translate(${-lx} ${-ly})`}

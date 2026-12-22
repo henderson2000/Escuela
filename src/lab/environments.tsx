@@ -3,6 +3,7 @@
 // del modelo: `size` es el radio de la esfera que lo envuelve.
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
+import { normalTex } from '../three/models/segundo/soldaduraShared'
 import type { EnvName } from '../lib/subject'
 
 export type { EnvName }
@@ -165,11 +166,29 @@ export function usePegboard() {
 
 /* ------------------------------------------------------------------ piezas del ambiente */
 
-export function Floor({ size, map, color = '#ffffff', roughness = 0.9, metalness = 0, y = 0 }: { size: number; map?: THREE.Texture; color?: string; roughness?: number; metalness?: number; y?: number }) {
+/** Chapa antideslizante: gotas en relieve cruzadas (sólo relieve, para que no compita con el modelo). */
+const DIAMANTE_N = normalTex(
+  256,
+  (x, y) => {
+    let h = 0
+    for (const [cx, cy, s] of [[64, 64, 1], [192, 192, 1], [192, 64, -1], [64, 192, -1]]) {
+      const dx = x - cx
+      const dy = y - cy
+      const a = (dx + s * dy) * 0.707
+      const b = (dx - s * dy) * 0.707
+      h = Math.max(h, 1 - (a / 62) ** 2 - (b / 17) ** 2)
+    }
+    return Math.sqrt(Math.max(0, h)) * 9
+  },
+  0.55,
+)
+
+export function Floor({ size, map, normalMap, normalRepeat = 1, color = '#ffffff', roughness = 0.9, metalness = 0, y = 0 }: { size: number; map?: THREE.Texture; normalMap?: THREE.Texture | null; normalRepeat?: number; color?: string; roughness?: number; metalness?: number; y?: number }) {
+  if (normalMap) normalMap.repeat.set(normalRepeat, normalRepeat)
   return (
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, y - 0.001, 0]} receiveShadow>
       <planeGeometry args={[size, size]} />
-      <meshStandardMaterial map={map} color={color} roughness={roughness} metalness={metalness} envMapIntensity={0.55} />
+      <meshStandardMaterial map={map} normalMap={normalMap ?? null} color={color} roughness={roughness} metalness={metalness} envMapIntensity={0.55} />
     </mesh>
   )
 }
@@ -271,11 +290,11 @@ function Taller({ size }: { size: number }) {
       <Floor size={size * 40} map={floor} roughness={0.42} />
       <SafetyFrame half={size * 1.6} width={size * 0.12} />
       <Walls dist={d} height={h} map={wall} />
-      <mesh position={[size * 0.4, h * 0.55, -d + 0.01]}>
+      <mesh position={[size * 0.4, h * 0.55, -d + size * 0.02]}>
         <planeGeometry args={[size * 2.4, size * 1.2]} />
         <meshStandardMaterial map={peg} roughness={0.85} />
       </mesh>
-      <Sign position={[-d + 0.01, h * 0.6, size * 0.6]} rotation={[0, Math.PI / 2, 0]} w={size * 1.1} text="SEGURIDAD" sub={'Usá anteojos\ny ropa ajustada'} color="#15803d" />
+      <Sign position={[-d + size * 0.02, h * 0.6, size * 0.6]} rotation={[0, Math.PI / 2, 0]} w={size * 1.1} text="SEGURIDAD" sub={'Usá anteojos\ny ropa ajustada'} color="#15803d" />
     </group>
   )
 }
@@ -285,36 +304,23 @@ function Banco({ size }: { size: number }) {
     1024,
     1024,
     (ctx, w, h) => {
-      ctx.fillStyle = '#8c939b'
+      // goma de banco gris oscura: pareja, para que se luzcan las herramientas de acero
+      ctx.fillStyle = '#33393f'
       ctx.fillRect(0, 0, w, h)
-      // cepillado suave: trazos largos de poco contraste y desenfocados (las rayas finas de 1 px
-      // hacían moiré al alejarse)
-      for (let i = 0; i < 900; i++) {
-        const y = Math.random() * h
-        ctx.strokeStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '20,24,30'},${0.015 + Math.random() * 0.03})`
-        ctx.lineWidth = 2 + Math.random() * 5
-        ctx.beginPath()
-        const x = Math.random() * w
-        ctx.moveTo(x - 200 - Math.random() * 400, y)
-        ctx.lineTo(x + 200 + Math.random() * 400, y)
-        ctx.stroke()
-      }
-      // suavizado de una sola pasada (desenfocar trazo por trazo agotaba la memoria)
-      ctx.globalAlpha = 0.5
-      ctx.drawImage(ctx.canvas, 0, 2)
-      ctx.globalAlpha = 1
-      // rayones y marcas de uso
-      ctx.strokeStyle = 'rgba(40,44,50,0.16)'
-      for (let i = 0; i < 50; i++) {
-        ctx.lineWidth = 0.6 + Math.random() * 1.2
+      blotches(ctx, w, h, 18, 'rgba(20,24,30,0.10)', 240)
+      blotches(ctx, w, h, 18, 'rgba(150,160,172,0.06)', 240)
+      noise(ctx, w, h, 9)
+      // marcas de uso, pocas y suaves
+      for (let i = 0; i < 26; i++) {
+        ctx.strokeStyle = i % 2 ? 'rgba(20,23,28,0.16)' : 'rgba(190,198,208,0.09)'
+        ctx.lineWidth = 0.8 + Math.random() * 1.4
         ctx.beginPath()
         const x = Math.random() * w
         const y = Math.random() * h
         ctx.moveTo(x, y)
-        ctx.lineTo(x + (Math.random() - 0.5) * 220, y + (Math.random() - 0.5) * 40)
+        ctx.lineTo(x + (Math.random() - 0.5) * 200, y + (Math.random() - 0.5) * 90)
         ctx.stroke()
       }
-      blotches(ctx, w, h, 14, 'rgba(70,60,40,0.12)', 140)
     },
     [3, 3],
   )
@@ -325,8 +331,8 @@ function Banco({ size }: { size: number }) {
   const d = size * 2.2
   return (
     <group>
-      {/* tapa del banco de acero con su canto */}
-      <Floor size={top} map={steel} roughness={0.45} metalness={0.6} />
+      {/* tapa del banco con su canto de acero */}
+      <Floor size={top} map={steel} roughness={0.72} />
       {/* el canto queda apenas debajo de la chapa: si coinciden las dos caras se pelean y se ven rayas */}
       <mesh position={[0, -size * 0.1 - 0.02 * size, 0]} receiveShadow castShadow>
         <boxGeometry args={[top, size * 0.2, top]} />
@@ -334,7 +340,7 @@ function Banco({ size }: { size: number }) {
       </mesh>
       <Floor size={size * 60} map={floor} y={-size * 3} />
       <Walls dist={d} height={size * 3} map={wall} />
-      <mesh position={[0, size * 1.4, -d + 0.01]}>
+      <mesh position={[0, size * 1.4, -d + size * 0.02]}>
         <planeGeometry args={[size * 3, size * 1.5]} />
         <meshStandardMaterial map={peg} roughness={0.85} />
       </mesh>
@@ -347,22 +353,11 @@ function Soldadura({ size }: { size: number }) {
     512,
     512,
     (ctx, w, h) => {
-      ctx.fillStyle = '#6f747a'
+      ctx.fillStyle = '#5b6066'
       ctx.fillRect(0, 0, w, h)
-      noise(ctx, w, h, 22)
-      // chapa antideslizante (rombos en relieve)
-      for (let y = 0; y < h; y += 32)
-        for (let x = (y / 32) % 2 ? 16 : 0; x < w; x += 32) {
-          ctx.save()
-          ctx.translate(x + 8, y + 8)
-          ctx.rotate(((x + y) / 32) % 2 ? Math.PI / 4 : -Math.PI / 4)
-          ctx.fillStyle = 'rgba(210,214,220,0.55)'
-          ctx.fillRect(-11, -2.5, 22, 5)
-          ctx.fillStyle = 'rgba(20,20,22,0.45)'
-          ctx.fillRect(-11, 2.5, 22, 2)
-          ctx.restore()
-        }
-      blotches(ctx, w, h, 10, 'rgba(30,25,20,0.35)', 80)
+      noise(ctx, w, h, 12)
+      blotches(ctx, w, h, 14, 'rgba(24,21,18,0.22)', 130)
+      blotches(ctx, w, h, 10, 'rgba(150,156,164,0.08)', 130)
     },
     [10, 10],
   )
@@ -389,9 +384,9 @@ function Soldadura({ size }: { size: number }) {
   const h = size * 3.2
   return (
     <group>
-      <Floor size={size * 30} map={plate} roughness={0.55} metalness={0.5} />
+      <Floor size={size * 30} map={plate} normalMap={DIAMANTE_N} normalRepeat={60} roughness={0.5} metalness={0.55} />
       <Walls dist={d} height={h} map={brick} />
-      <Sign position={[size * 0.6, h * 0.62, -d + 0.01]} w={size * 1.2} text="¡PELIGRO!" sub={'Arco eléctrico\nUsá la máscara'} color="#dc2626" />
+      <Sign position={[size * 0.6, h * 0.62, -d + size * 0.02]} w={size * 1.2} text="¡PELIGRO!" sub={'Arco eléctrico\nUsá la máscara'} color="#dc2626" />
     </group>
   )
 }
@@ -491,9 +486,9 @@ function Electricidad({ size, wall }: { size: number; wall?: WallFit | null }) {
         </mesh>
       )}
       {wall ? (
-        <Sign position={[-left + 0.01, h * 0.45, size * 0.3]} rotation={[0, Math.PI / 2, 0]} w={size * 0.9} text="RIESGO ELÉCTRICO" sub={'Cortá la energía\nantes de trabajar'} color="#ca8a04" />
+        <Sign position={[-left + size * 0.02, h * 0.45, size * 0.3]} rotation={[0, Math.PI / 2, 0]} w={size * 0.9} text="RIESGO ELÉCTRICO" sub={'Cortá la energía\nantes de trabajar'} color="#ca8a04" />
       ) : (
-        <Sign position={[size * 0.8, h * 0.55, -d + 0.01]} w={size * 1.1} text="RIESGO ELÉCTRICO" sub={'Cortá la energía\nantes de trabajar'} color="#ca8a04" />
+        <Sign position={[size * 0.8, h * 0.55, -d + size * 0.02]} w={size * 1.1} text="RIESGO ELÉCTRICO" sub={'Cortá la energía\nantes de trabajar'} color="#ca8a04" />
       )}
     </group>
   )

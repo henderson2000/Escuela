@@ -1,16 +1,21 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
-import { RoundedBox } from '@react-three/drei'
+import { Caja } from '../../Caja'
 import { Part } from '../../Part'
 import { BallPeenHammer, CenterPunch, Scriber, SteelRule, SurfaceGauge, SurfacePlate, TrySquare } from './herramientas'
+import { AC, FUNDICION_N, USO_R } from '../../acabados'
 import { useCanvasTexture } from '../../helpers'
+import { box, cone, sdfGeometry, smax, smin } from '../../sdf'
+import { normalTex } from '../segundo/soldaduraShared'
 export { INSTRUMENTOS_PARTS, MORSA_PARTS } from './Taller.data'
 
 // Herramientas e instrumentos de banco. 1 unidad = 1 cm.
 
-const STEEL = { color: '#c9ced5', metalness: 0.95, roughness: 0.25 }
-const DARK_STEEL = { color: '#5a6069', metalness: 0.85, roughness: 0.4 }
-const CAST = { color: '#2f5f8a', metalness: 0.4, roughness: 0.55 }
+const STEEL = { color: '#b9bec5', metalness: 1, roughness: 0.32, roughnessMap: USO_R }
+const DARK_STEEL = { color: '#474c54', metalness: 0.9, roughness: 0.45, roughnessMap: USO_R }
+const CAST = { color: '#234f77', metalness: 0.25, roughness: 0.6, roughnessMap: USO_R, normalMap: FUNDICION_N, normalScale: new THREE.Vector2(0.45, 0.45) }
+/** Filetes de la rosca trapecial del husillo. */
+const ROSCA_N = normalTex(64, (_, y) => Math.min(1, Math.max(0, 1.6 - Math.abs(y - 32) / 12)) * 7, 0.9, [1, 34])
 
 export function InstrumentosModel() {
   return (
@@ -34,7 +39,7 @@ export function InstrumentosModel() {
         </group>
       </Part>
       <Part id="punta" offset={[0, 3, 0]} labelAt={[12, 1.2, -4]}>
-        <group position={[9.5, 0.28, -4]} rotation={[0, 0.1, 0]}>
+        <group position={[9.5, 0.38, -4]} rotation={[0, 0.1, 0]}>
           <Scriber />
         </group>
       </Part>
@@ -62,21 +67,6 @@ export interface MorsaParams {
   pieza: boolean
 }
 
-/** Cuerpo de fundición: perfil lateral (z, y) extruido a lo ancho (x), centrado. */
-function useSideBody(draw: (s: THREE.Shape) => void, width: number) {
-  return useMemo(() => {
-    const s = new THREE.Shape()
-    draw(s)
-    const depth = width - 0.5
-    const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelSize: 0.25, bevelThickness: 0.25, bevelSegments: 2, curveSegments: 16 })
-    g.translate(0, 0, -depth / 2)
-    g.rotateY(-Math.PI / 2) // x del perfil → z del mundo
-    g.computeVertexNormals()
-    return g
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-}
-
 function HexBolt({ position }: { position: [number, number, number] }) {
   return (
     <group position={position}>
@@ -98,9 +88,9 @@ export function MorsaModel({ apertura, pieza }: MorsaParams) {
     64,
     64,
     (ctx, w, h) => {
-      ctx.fillStyle = '#9aa1aa'
+      ctx.fillStyle = '#d0d4d9'
       ctx.fillRect(0, 0, w, h)
-      ctx.strokeStyle = '#555b63'
+      ctx.strokeStyle = '#7b8189'
       ctx.lineWidth = 3
       for (let k = -h; k < w + h; k += 8) {
         ctx.beginPath()
@@ -117,47 +107,48 @@ export function MorsaModel({ apertura, pieza }: MorsaParams) {
   )
   jaws.wrapS = jaws.wrapT = THREE.RepeatWrapping
   jaws.repeat.set(4, 1)
-  // rosca del husillo: anillos oscuros a lo largo
-  const thread = useCanvasTexture(
-    8,
-    32,
-    (ctx, w, h) => {
-      const g = ctx.createLinearGradient(0, 0, 0, h)
-      g.addColorStop(0, '#6c727a')
-      g.addColorStop(0.45, '#e2e6ea')
-      g.addColorStop(0.55, '#e2e6ea')
-      g.addColorStop(1, '#6c727a')
-      ctx.fillStyle = g
-      ctx.fillRect(0, 0, w, h)
-    },
+  // cuerpo de fundición: columna con filetes, mordaza y yunque en una sola pieza
+  const fixedGeo = useMemo(
+    () =>
+      sdfGeometry(
+        (x, y, z) => {
+          // garganta que une la base con la mordaza
+          const t = Math.min(1, Math.max(0, (y - 4.2) / 6))
+          let d = box(x, y - 7.6, z + 4.3, 3.4 + t * 1.2, 3.6, 2.75, 0.7)
+          // mordaza
+          d = smin(d, box(x, y - 10.4, z + 3.0, 5.5, 1.72, 1.4, 0.35), 1.6)
+          // yunque de atrás, con su punta
+          d = smin(d, box(x, y - 11.95, z + 6.6, 4.6 - Math.max(0, -z - 8) * 0.9, 0.95, 3.2, 0.25), 1.2)
+          // tubo de la guía y caja de la tuerca
+          d = smin(d, box(x, y - 7.9, z + 4.8, 3.3, 2.3, 3.6, 0.7), 0.9)
+          // hueco por donde pasa la corredera
+          return smax(d, -box(x, y - 8.5, z + 4, 2.36, 1.16, 7, 0.1), 0.12)
+        },
+        [-6, 3.8, -10.4],
+        [6, 13.2, -1.3],
+        0.24,
+        0.16,
+      ),
     [],
   )
-  thread.wrapS = thread.wrapT = THREE.RepeatWrapping
-  thread.repeat.set(1, 60)
-
-  // perfil del cuerpo fijo con el yunque arriba, atrás
-  const fixedGeo = useSideBody((s) => {
-    s.moveTo(-1.6, 4.4)
-    s.lineTo(-1.6, 12.1)
-    s.lineTo(-3.4, 12.1)
-    s.lineTo(-3.4, 12.9)
-    s.lineTo(-9.2, 12.9)
-    s.quadraticCurveTo(-10.6, 12.9, -10.6, 12.3)
-    s.lineTo(-9.4, 11.5)
-    s.quadraticCurveTo(-7.0, 11.3, -6.9, 9.4)
-    s.quadraticCurveTo(-6.9, 5.6, -7.8, 4.4)
-    s.lineTo(-1.6, 4.4)
-  }, 11)
-  // perfil de la mordaza móvil (coordenadas relativas a su posición)
-  const movingGeo = useSideBody((s) => {
-    s.moveTo(-0.65, 5.0)
-    s.lineTo(-0.65, 12.1)
-    s.lineTo(2.0, 12.1)
-    s.quadraticCurveTo(2.9, 12.1, 3.0, 11.0)
-    s.quadraticCurveTo(3.2, 8.4, 3.6, 7.6)
-    s.lineTo(3.6, 5.0)
-    s.lineTo(-0.65, 5.0)
-  }, 11)
+  // mordaza móvil (coordenadas relativas a su posición)
+  const movingGeo = useMemo(
+    () =>
+      sdfGeometry(
+        (x, y, z) => {
+          let d = box(x, y - 10.4, z - 0.6, 5.5, 1.72, 1.25, 0.35)
+          d = smin(d, box(x, y - 7.7, z - 1.1, 3.2, 2.7, 1.75, 0.8), 1.8)
+          // refuerzo del buje del husillo
+          d = smin(d, cone(x, y, z, [0, 6.2, 0.6], [0, 6.2, 2.6], 1.9, 1.5), 0.9)
+          return Math.max(d, z - 3.6)
+        },
+        [-6, 3.8, -0.9],
+        [6, 12.6, 4],
+        0.22,
+        0.16,
+      ),
+    [],
+  )
 
   const SCREW_Y = 6.2
   const SCREW_LEN = 18
@@ -167,9 +158,9 @@ export function MorsaModel({ apertura, pieza }: MorsaParams) {
   return (
     <group>
       <Part id="base" offset={[0, -3, 0]} labelAt={[0, 1.6, 6.5]}>
-        <RoundedBox args={[15, 1.2, 11]} radius={0.3} position={[0, 0.6, 0]} castShadow receiveShadow>
+        <Caja args={[15, 1.2, 11]} radius={0.3} position={[0, 0.6, 0]} castShadow receiveShadow>
           <meshStandardMaterial {...CAST} />
-        </RoundedBox>
+        </Caja>
         {[-6, 6].flatMap((x) => [-4, 4].map((z) => <HexBolt key={`${x}${z}`} position={[x, 1.55, z]} />))}
         {/* plato giratorio */}
         <mesh position={[0, 1.95, -3]} castShadow>
@@ -197,8 +188,8 @@ export function MorsaModel({ apertura, pieza }: MorsaParams) {
           <meshStandardMaterial {...CAST} />
         </mesh>
         {/* cara del yunque, mecanizada */}
-        <mesh position={[0, 12.92, -6.3]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[10.4, 5.4]} />
+        <mesh position={[0, 12.915, -6.2]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[8.2, 4.6]} />
           <meshStandardMaterial {...STEEL} roughness={0.35} polygonOffset polygonOffsetFactor={-1} />
         </mesh>
       </Part>
@@ -210,7 +201,7 @@ export function MorsaModel({ apertura, pieza }: MorsaParams) {
           {/* guía (corredera) que entra en el cuerpo fijo */}
           <mesh position={[0, 8.5, -0.65 - slideLen / 2]} castShadow>
             <boxGeometry args={[4.6, 2.2, slideLen]} />
-            <meshStandardMaterial {...CAST} />
+            <meshStandardMaterial {...STEEL} roughness={0.5} />
           </mesh>
         </group>
       </Part>
@@ -239,8 +230,8 @@ export function MorsaModel({ apertura, pieza }: MorsaParams) {
         <group position={[0, SCREW_Y, open]}>
           {/* el husillo es solidario a la mordaza móvil: atraviesa la tuerca del cuerpo y asoma por detrás */}
           <mesh position={[0, 0, 3.6 - SCREW_LEN / 2]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-            <cylinderGeometry args={[0.6, 0.6, SCREW_LEN, 20]} />
-            <meshStandardMaterial map={thread} metalness={0.9} roughness={0.35} />
+            <cylinderGeometry args={[0.75, 0.75, SCREW_LEN, 32]} />
+            <meshStandardMaterial color="#a4a9b0" normalMap={ROSCA_N} metalness={1} roughness={0.35} />
           </mesh>
           {/* buje donde pasa la palanca */}
           <mesh position={[0, 0, 4.2]} rotation={[Math.PI / 2, 0, 0]} castShadow>
@@ -267,7 +258,7 @@ export function MorsaModel({ apertura, pieza }: MorsaParams) {
         <Part id="pieza" offset={[0, 6, 0]} labelAt={[-8, 13.2, 0]}>
           <mesh position={[-1, 11.6, (open - 2.25) / 2]} castShadow>
             <boxGeometry args={[11, 2.2, 2.2]} />
-            <meshStandardMaterial color="#b9bec6" metalness={0.9} roughness={0.35} />
+            <primitive object={AC.limado} attach="material" />
           </mesh>
         </Part>
       )}

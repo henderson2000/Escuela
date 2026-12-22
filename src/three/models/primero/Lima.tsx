@@ -2,7 +2,10 @@ import { useMemo } from 'react'
 import * as THREE from 'three'
 import { Part } from '../../Part'
 import { Label } from '../../Label'
-import { latheGeometry, useCanvasTexture } from '../../helpers'
+import { AC, USO_R, perfilSuave } from '../../acabados'
+import { latheGeometry } from '../../helpers'
+import { box, sdfGeometry } from '../../sdf'
+import { normalTex } from '../segundo/soldaduraShared'
 import {  GRADO_INFO, sectionShape } from './Lima.data'
 import type {  LimaParams } from './Lima.data'
 export { FORMA_INFO, GRADO_INFO, limaParts, sectionShape } from './Lima.data'
@@ -68,6 +71,10 @@ function loft(section: [number, number][], len: number, taper: (t: number) => [n
   return g
 }
 
+/** contorno de la sección y medio ancho que falta cubrir con el hombro de la espiga (cm) */
+const PERIMETRO = { plana: 5, paralela: 5, mediacana: 4.8, redonda: 2.6, cuadrada: 3, triangular: 3.6 }
+const ANCHO = { plana: 0.55, paralela: 0.55, mediacana: 0.5, redonda: 0, cuadrada: 0, triangular: 0.1 }
+
 export function LimaModel(p: LimaParams) {
   const L = p.pulgadas * 2.54
   const sec = useMemo(() => sectionShape(p.forma), [p.forma])
@@ -79,60 +86,63 @@ export function LimaModel(p: LimaParams) {
   }
   const body = useMemo(() => loft(sec, L, taper), [sec, L, p.forma])
   const paso = GRADO_INFO[p.grado].paso
-  const teeth = useCanvasTexture(
-    1024,
-    256,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#9097a1'
-      ctx.fillRect(0, 0, w, h)
-      ctx.lineWidth = Math.max(2, paso / 4)
-      if (p.picado === 'escofina') {
-        ctx.fillStyle = '#3d424a'
-        for (let y = 0; y < h; y += paso * 0.9)
-          for (let x = ((y / paso) % 2) * paso * 0.5; x < w; x += paso) {
-            ctx.beginPath()
-            ctx.moveTo(x, y)
-            ctx.lineTo(x + paso * 0.45, y + paso * 0.35)
-            ctx.lineTo(x, y + paso * 0.6)
-            ctx.fill()
-          }
-        return
-      }
-      const lines = (angle: number, color: string, step: number) => {
-        ctx.strokeStyle = color
-        const dx = Math.tan(angle) * h
-        for (let x = -h * 2; x < w + h * 2; x += step) {
-          ctx.beginPath()
-          ctx.moveTo(x, 0)
-          ctx.lineTo(x + dx, h)
-          ctx.stroke()
+  // dientes en relieve: cada surco sube de a poco y cae de golpe, como los talla el cincel
+  const teeth = useMemo(() => {
+    const N = 512
+    const n = Math.max(6, Math.round(N / 2.4 / paso))
+    const saw = (v: number) => {
+      const f = v - Math.floor(v)
+      return f < 0.75 ? f / 0.75 : (1 - f) / 0.25
+    }
+    return normalTex(
+      N,
+      (x, y) => {
+        const u = x / N
+        const v = y / N
+        if (p.picado === 'escofina') {
+          const m = Math.max(4, Math.round(n / 2.2))
+          const fila = Math.floor(v * m)
+          const a = (u * m + (fila % 2) * 0.5) % 1
+          const b = (v * m) % 1
+          // diente suelto con forma de lágrima, con la punta levantada
+          const d = Math.hypot((a - 0.5) * 2.6, (b - 0.5) * 3.2)
+          return d < 1 ? (1 - d) * (0.4 + a) * 9 : 0
         }
-      }
-      lines(0.5, '#3d424a', paso)
-      if (p.picado === 'doble') lines(-0.75, '#555b64', paso * 1.25)
-    },
-    [p.picado, p.grado],
-  )
-  teeth.wrapS = teeth.wrapT = THREE.RepeatWrapping
-  teeth.repeat.set(Math.round(L / 6), 1)
+        const uno = saw(u * n + v * Math.round(n * 0.45))
+        if (p.picado === 'simple') return uno * 3
+        return Math.min(uno, saw(u * Math.round(n * 0.82) - v * Math.round(n * 0.6)) * 0.9 + 0.2) * 3
+      },
+      0.9,
+      [Math.round(L / 2.5), Math.max(1, Math.round(PERIMETRO[p.forma] / 2.5))],
+    )
+  }, [p.picado, p.forma, paso, L])
   const handle = useMemo(
     () =>
       latheGeometry(
-        [
-          [0.0, 0],
-          [0.85, 0.05],
-          [1.15, 1.2],
-          [1.25, 5],
-          [1.18, 9],
-          [1.0, 10.6],
-          [0.6, 11.1],
-          [0, 11.2],
-        ],
-        40,
+        perfilSuave([[0.72, 0], [0.78, 0.7], [0.95, 1.5], [1.2, 2.9], [1.3, 4.4], [1.22, 6.2], [1.12, 7.4], [1.2, 8.8], [1.26, 9.8], [1.12, 10.7], [0.7, 11.15], [0, 11.25]]),
+        48,
+        0.4,
       ).rotateZ(-Math.PI / 2),
     [],
   )
-  const tang = useMemo(() => new THREE.CylinderGeometry(0.12, 0.35, 5.5, 4).rotateZ(Math.PI / 2).rotateX(Math.PI / 4), [])
+  const virola = useMemo(() => latheGeometry([[0.55, -0.02], [0.82, 0], [0.86, 0.06], [0.86, 0.9], [0.9, 0.96], [0.9, 1.08], [0.86, 1.14], [0.9, 1.3], [0.86, 1.36]], 48, 0.03).rotateZ(-Math.PI / 2), [])
+  // espiga: sale del cuerpo con un hombro redondeado y se afina hasta la punta
+  const tang = useMemo(
+    () =>
+      sdfGeometry(
+        (x, y, z) => {
+          const t = Math.min(1, Math.max(0, x / 6.2))
+          const hombro = Math.max(0, 1 - x / 1.1)
+          const w = 0.42 - 0.24 * t + ANCHO[p.forma] * hombro * hombro
+          return box(x - 3, y, z, 3.2, 0.2 - 0.06 * t, w, 0.05) * 0.8
+        },
+        [-0.4, -0.5, -1.2],
+        [6.5, 0.5, 1.2],
+        0.09,
+        0.3,
+      ),
+    [p.forma],
+  )
   return (
     <group position={[-(L + 14.5) / 2, 2, 0]}>
       <Part id="punta" offset={[-3, 0, 0]} labelAt={[0.3, 1.1, 0]}>
@@ -143,7 +153,7 @@ export function LimaModel(p: LimaParams) {
       </Part>
       <Part id="cuerpo" offset={[0, 0, 0]} labelAt={[L * 0.55, 1.4, 0]}>
         <mesh geometry={body} castShadow receiveShadow>
-          <meshStandardMaterial map={teeth} bumpMap={teeth} bumpScale={4} color="#c2c8d0" metalness={0.85} roughness={0.42} />
+          <meshStandardMaterial normalMap={teeth} normalScale={new THREE.Vector2(1.3, 1.3)} color="#9ea4ac" metalness={0.95} roughness={0.42} roughnessMap={USO_R} />
         </mesh>
         {p.seccion && (
           <group position={[L * 0.6, 4.2, 0]}>
@@ -163,20 +173,13 @@ export function LimaModel(p: LimaParams) {
         )}
       </Part>
       <Part id="espiga" offset={[3.5, 0, 0]} labelAt={[L + 2.6, 0.9, 0]}>
-        <mesh geometry={tang} position={[L + 2.7, 0, 0]} castShadow>
-          <meshStandardMaterial color="#6b7079" metalness={0.8} roughness={0.5} />
-        </mesh>
+        <mesh geometry={tang} position={[L - 0.05, 0, 0]} material={AC.forja} castShadow />
       </Part>
       <Part id="mango" offset={[8, 0, 0]} labelAt={[L + 9, 1.8, 0]}>
         <group position={[L + 3.3, 0, 0]}>
-          <mesh geometry={handle} castShadow>
-            <meshStandardMaterial color="#9a6a3a" roughness={0.6} />
-          </mesh>
-          {/* virola metálica */}
-          <mesh position={[0.6, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[1.0, 0.95, 1.1, 32]} />
-            <meshStandardMaterial color="#c9ccd1" metalness={0.9} roughness={0.25} />
-          </mesh>
+          <mesh geometry={handle} material={AC.madera} castShadow />
+          {/* virola metálica: evita que la madera se raje al clavar la espiga */}
+          <mesh geometry={virola} material={AC.pulido} castShadow />
         </group>
       </Part>
     </group>

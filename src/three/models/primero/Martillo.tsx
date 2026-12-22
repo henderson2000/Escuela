@@ -2,7 +2,9 @@ import { useMemo } from 'react'
 import * as THREE from 'three'
 import { Part } from '../../Part'
 import { Label } from '../../Label'
-import { useCanvasTexture } from '../../helpers'
+import { AC, LIMA_N, MADERA, USO_R, perfilSuave } from '../../acabados'
+import { latheGeometry, useCanvasTexture } from '../../helpers'
+import { blotch, speckle } from '../segundo/soldaduraShared'
 import type { MartilloParams } from './Martillo.data'
 export { ETAPAS, martilloParts } from './Martillo.data'
 export type { MartilloParams } from './Martillo.data'
@@ -15,24 +17,34 @@ const C1 = 4.5
 const C2 = 5.5
 const R = 0.5
 
+const BIS = 0.05 // aristas matadas a lima
+const BEVEL = { bevelEnabled: true, bevelSize: BIS, bevelThickness: BIS, bevelSegments: 2, bevelOffset: -BIS }
+/** Las texturas de las extrusiones salen en cm: se llevan a una repetición cada 3 cm. */
+const uvCm = (g: THREE.BufferGeometry) => {
+  const uv = g.attributes.uv as THREE.BufferAttribute
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 3, uv.getY(i) / 3)
+  return g
+}
+
 /** Peña: el perfil de costado (trapecio) se extruye a lo ancho. */
 function penaGeometry() {
   const sh = new THREE.Shape()
   sh.moveTo(0, 0)
-  sh.lineTo(PENA, 0)
+  sh.lineTo(PENA + BIS, 0)
+  sh.lineTo(PENA + BIS, S)
   sh.lineTo(PENA, S)
   sh.lineTo(0, TIP)
   sh.closePath()
-  return new THREE.ExtrudeGeometry(sh, { depth: S, bevelEnabled: false }).translate(0, 0, -S / 2)
+  return uvCm(new THREE.ExtrudeGeometry(sh, { depth: S - 2 * BIS, ...BEVEL }).translate(0, 0, -S / 2 + BIS))
 }
 
-/** Resto de la cabeza (de 35 a 95 mm), vista desde arriba con el ojo, extruida hacia arriba. */
-function bodyGeometry(withHole: boolean) {
+/** Barra de `x0` a `x1` (con el ojo si corresponde), vista desde arriba y extruida en altura. */
+function bodyGeometry(withHole: boolean, x0 = PENA, x1 = LEN) {
   const sh = new THREE.Shape()
-  sh.moveTo(PENA, -S / 2)
-  sh.lineTo(LEN, -S / 2)
-  sh.lineTo(LEN, S / 2)
-  sh.lineTo(PENA, S / 2)
+  sh.moveTo(x0, -S / 2)
+  sh.lineTo(x1, -S / 2)
+  sh.lineTo(x1, S / 2)
+  sh.lineTo(x0, S / 2)
   sh.closePath()
   if (withHole) {
     const h = new THREE.Path()
@@ -43,7 +55,7 @@ function bodyGeometry(withHole: boolean) {
     sh.holes.push(h)
   }
   // la forma está en el plano (x, z): se extruye en y
-  return new THREE.ExtrudeGeometry(sh, { depth: S, bevelEnabled: false, curveSegments: 20 }).rotateX(Math.PI / 2).translate(0, S, 0)
+  return uvCm(new THREE.ExtrudeGeometry(sh, { depth: S - 2 * BIS, ...BEVEL, curveSegments: 24 }).rotateX(Math.PI / 2).translate(0, S - BIS, 0))
 }
 
 type P3 = [number, number, number]
@@ -98,77 +110,134 @@ function Dim({ a, b, la, lb, text, push = [0, 0, 0] }: { a: P3; b: P3; la: P3; l
   )
 }
 
+/** Contorno resaltado del ojo oblongo. */
+const OJO_MARCA = (() => {
+  const obl = (r: number, p: THREE.Path) => {
+    p.absarc(C1, 0, r, Math.PI / 2, (3 * Math.PI) / 2, false)
+    p.absarc(C2, 0, r, -Math.PI / 2, Math.PI / 2, false)
+    p.closePath()
+    return p
+  }
+  const s = obl(R + 0.12, new THREE.Shape()) as THREE.Shape
+  s.holes.push(obl(R + 0.05, new THREE.Path()))
+  return new THREE.ShapeGeometry(s, 20).rotateX(-Math.PI / 2)
+})()
+
+/** Línea trazada con la punta: fina y apenas por encima de la cara (de arriba o del frente). */
+function Raya({ a, b, color }: { a: P3; b: P3; color: string }) {
+  const front = a[2] === b[2] && a[1] !== b[1]
+  const d: P3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
+  const len = Math.hypot(...d)
+  const m: P3 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + (front ? 0 : 0.005), (a[2] + b[2]) / 2 + (front ? 0.005 : 0)]
+  const rot: P3 = front ? [0, 0, Math.atan2(d[1], d[0])] : [-Math.PI / 2, 0, -Math.atan2(d[2], d[0])]
+  return (
+    <mesh position={m} rotation={rot}>
+      <planeGeometry args={[len, 0.028]} />
+      <meshBasicMaterial color={color} />
+    </mesh>
+  )
+}
+
 export function MartilloModel({ etapa, cotas, caras }: MartilloParams) {
   const pena = useMemo(penaGeometry, [])
   const body = useMemo(() => bodyGeometry(etapa >= 4), [etapa])
-  const traced = useCanvasTexture(
+  const bar = useMemo(() => bodyGeometry(false, 0, etapa === 0 ? LEN + 0.5 : LEN), [etapa])
+  // cascarilla de laminación (barra en bruto): gris azulada con manchas de óxido
+  const scale = useCanvasTexture(
     512,
-    128,
+    512,
     (ctx, w, h) => {
-      ctx.fillStyle = '#b06a3b'
+      ctx.fillStyle = '#4b5057'
       ctx.fillRect(0, 0, w, h)
-      ctx.strokeStyle = '#f5e7d6'
-      ctx.lineWidth = 3
-      for (const x of [35, 45, 55]) {
-        ctx.beginPath()
-        ctx.moveTo((x / 95) * w, 0)
-        ctx.lineTo((x / 95) * w, h)
-        ctx.stroke()
-      }
-      ctx.beginPath()
-      ctx.moveTo(0, h / 2)
-      ctx.lineTo(w, h / 2)
-      ctx.stroke()
+      blotch(ctx, w, h, 40, 'rgba(40,46,58,0.45)', 90, 3)
+      blotch(ctx, w, h, 26, 'rgba(132,78,44,0.32)', 60, 8)
+      speckle(ctx, w, h, 26, 4)
     },
     [],
   )
-  const steel =
+  scale.wrapS = scale.wrapT = THREE.RepeatWrapping
+  // sulfato de cobre: película rosada, pareja pero con la marca del pincel
+  const copper = useCanvasTexture(
+    512,
+    512,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#b4683f'
+      ctx.fillRect(0, 0, w, h)
+      blotch(ctx, w, h, 30, 'rgba(120,58,32,0.28)', 110, 5)
+      blotch(ctx, w, h, 24, 'rgba(226,150,112,0.25)', 90, 9)
+      for (let i = 0; i < 160; i++) {
+        ctx.fillStyle = `rgba(${i % 2 ? '255,205,175' : '90,40,20'},0.05)`
+        ctx.fillRect(0, (i * 53) % h, w, 1 + (i % 4))
+      }
+      speckle(ctx, w, h, 12, 2)
+    },
+    [],
+  )
+  copper.wrapS = copper.wrapT = THREE.RepeatWrapping
+  const steel: THREE.MeshStandardMaterialParameters =
     etapa === 0
-      ? { color: '#4a4d52', metalness: 0.5, roughness: 0.85 }
+      ? { map: scale, metalness: 0.45, roughness: 0.78, normalMap: AC.fundicion.normalMap, normalScale: new THREE.Vector2(0.4, 0.4) }
       : etapa === 2
-        ? { map: traced, metalness: 0.5, roughness: 0.5 }
+        ? { map: copper, metalness: 0.65, roughness: 0.48, normalMap: LIMA_N, normalScale: new THREE.Vector2(0.4, 0.4) }
         : etapa >= 5
-          ? { color: '#dfe3e8', metalness: 0.92, roughness: 0.2 }
-          : { color: '#c3c8cf', metalness: 0.8, roughness: 0.42 }
+          ? { color: '#cfd4d9', metalness: 0.88, roughness: 0.26, roughnessMap: USO_R }
+          : { color: '#b9bec5', metalness: 0.72, roughness: 0.5, roughnessMap: USO_R, normalMap: LIMA_N, normalScale: new THREE.Vector2(1, 1) }
+  const rayado = etapa === 2 ? '#f7e3cf' : '#4a4e55'
+  // cabo: óvalo que se ensancha en la empuñadura, con el espesor del ojo
+  const cabo = useMemo(
+    () =>
+      latheGeometry([...perfilSuave([[0, -16.8], [0.8, -16.7], [1.12, -16.2], [1.28, -14.6], [1.22, -11.5], [1.04, -8], [0.9, -3.5], [0.93, -1.2], [0.96, 0]]), [0.96, 2.2], [0.9, 2.34], [0, 2.36]], 40, 0.4).scale(1, 1, 0.5),
+    [],
+  )
   const full = etapa < 4 // antes de cortar la peña la barra está entera
   return (
     <group position={[-LEN / 2, 0, 0]}>
       <Part id="cuerpo" labelAt={[LEN * 0.75, S + 0.5, 0]}>
-        {full ? (
-          <mesh position={[(etapa === 0 ? LEN + 0.5 : LEN) / 2, S / 2, 0]} castShadow receiveShadow>
-            <boxGeometry args={[etapa === 0 ? LEN + 0.5 : LEN, S, S]} />
-            <meshStandardMaterial key={etapa} {...steel} />
-          </mesh>
-        ) : (
-          <mesh geometry={body} castShadow receiveShadow>
-            <meshStandardMaterial key={etapa} {...steel} side={THREE.DoubleSide} />
-          </mesh>
-        )}
+        <mesh geometry={full ? bar : body} castShadow receiveShadow>
+          <meshStandardMaterial key={etapa} {...steel} />
+        </mesh>
         {etapa === 2 && (
           <>
-            {/* diagonal de la peña y oblongo trazados */}
-            <mesh position={[PENA / 2, (TIP + S) / 2, S / 2 + 0.005]} rotation={[0, 0, Math.atan2(S - TIP, PENA)]}>
-              <planeGeometry args={[Math.hypot(PENA, S - TIP), 0.04]} />
-              <meshBasicMaterial color="#f5e7d6" />
-            </mesh>
-            <mesh position={[(C1 + C2) / 2, S + 0.005, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-              <ringGeometry args={[R - 0.03, R, 32]} />
-              <meshBasicMaterial color="#f5e7d6" />
-            </mesh>
+            {/* líneas a 35, 45 y 55 mm y el eje a 11 mm, en la cara de arriba y en la del frente */}
+            {[PENA, C1, C2].map((x) => (
+              <Raya key={x} a={[x, S, -S / 2]} b={[x, S, S / 2]} color={rayado} />
+            ))}
+            <Raya a={[0, S, 0]} b={[LEN, S, 0]} color={rayado} />
+            <Raya a={[PENA, 0, S / 2]} b={[PENA, S, S / 2]} color={rayado} />
+            {/* diagonal de la peña */}
+            <Raya a={[0, TIP, S / 2]} b={[PENA, S, S / 2]} color={rayado} />
+            {/* oblongo trazado con compás */}
+            {[C1, C2].map((x, i) => (
+              <mesh key={x} position={[x, S + 0.006, 0]} rotation={[-Math.PI / 2, 0, i ? -Math.PI / 2 : Math.PI / 2]}>
+                <ringGeometry args={[R - 0.025, R, 32, 1, 0, Math.PI]} />
+                <meshBasicMaterial color={rayado} />
+              </mesh>
+            ))}
+            {[-R, R].map((z) => (
+              <Raya key={z} a={[C1, S, z]} b={[C2, S, z]} color={rayado} />
+            ))}
+            {/* puntos de granete */}
             {[C1, C2].map((x) => (
-              <mesh key={x} position={[x, S + 0.006, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-                <circleGeometry args={[0.06, 12]} />
-                <meshBasicMaterial color="#1b1b1d" />
+              <mesh key={x} position={[x, S + 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+                <circleGeometry args={[0.06, 16]} />
+                <meshStandardMaterial color="#1b1b1d" metalness={0.8} roughness={0.4} />
               </mesh>
             ))}
           </>
         )}
         {etapa === 3 &&
           [C1, (C1 + C2) / 2, C2].map((x) => (
-            <mesh key={x} position={[x, S + 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-              <circleGeometry args={[R * 0.98, 28]} />
-              <meshStandardMaterial color="#0d0f12" />
-            </mesh>
+            <group key={x} position={[x, S, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+              <mesh position={[0, 0, 0.006]}>
+                <circleGeometry args={[R * 0.96, 32]} />
+                <meshStandardMaterial color="#0d0f12" />
+              </mesh>
+              {/* rebaba brillante del borde */}
+              <mesh position={[0, 0, 0.004]}>
+                <ringGeometry args={[R * 0.96, R * 1.05, 32]} />
+                <meshStandardMaterial color="#e6e9ed" metalness={1} roughness={0.3} />
+              </mesh>
+            </group>
           ))}
       </Part>
       {etapa >= 4 && (
@@ -180,17 +249,19 @@ export function MartilloModel({ etapa, cotas, caras }: MartilloParams) {
       )}
       {etapa >= 3 && (
         <Part id="ojo" offset={[0, 2.5, 0]} labelAt={[(C1 + C2) / 2, S + 0.9, 0]}>
-          <mesh position={[(C1 + C2) / 2, S + 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[R + 0.05, R + 0.12, 32]} />
-            <meshBasicMaterial color="#36c2ff" transparent opacity={0.45} />
+          <mesh geometry={OJO_MARCA} position={[0, S + 0.02, 0]}>
+            <meshBasicMaterial color="#36c2ff" transparent opacity={0.5} />
           </mesh>
         </Part>
       )}
       {etapa >= 5 && (
         <Part id="cabo" offset={[0, -3, 0]} labelAt={[(C1 + C2) / 2, -6, 0]}>
-          <mesh position={[(C1 + C2) / 2, S - 9, 0]} castShadow>
-            <boxGeometry args={[C2 - C1 + 2 * R - 0.05, 18, 2 * R - 0.05]} />
-            <meshStandardMaterial color="#b98552" roughness={0.45} metalness={0.05} />
+          <mesh geometry={cabo} position={[(C1 + C2) / 2, 0, 0]} castShadow receiveShadow>
+            <meshPhysicalMaterial map={MADERA} roughness={0.45} clearcoat={0.8} clearcoatRoughness={0.2} />
+          </mesh>
+          {/* cuña de acero que abre la madera dentro del ojo */}
+          <mesh position={[(C1 + C2) / 2, 2.36, 0]} material={AC.acero}>
+            <boxGeometry args={[1.1, 0.04, 0.09]} />
           </mesh>
         </Part>
       )}

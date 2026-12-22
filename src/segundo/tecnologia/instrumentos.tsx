@@ -1,10 +1,39 @@
 // Simuladores de instrumentos de medición, 2do año: micrómetro (0,01 mm), goniómetro (5') y calibre.
-import { useState } from 'react'
+import { useId, useState, type CSSProperties } from 'react'
 import { Field, Readout, Segmented, Slider, Toggle } from '../../components/ui'
 import { CalibrePage } from '../../primero/tecnologia/calibre'
 import './t2.css'
 
 const fmt = (n: number, d: number) => n.toFixed(d).replace('.', ',')
+
+/** Acabados de metal para los dibujos (degradés de cilindro, satinado y moleteado). */
+function Metales({ id }: { id: string }) {
+  const g = (n: string, st: [number, string][], x2 = 0, y2 = 1) => (
+    <linearGradient id={`${id}-${n}`} x1="0" y1="0" x2={x2} y2={y2}>
+      {st.map(([o, c]) => (
+        <stop key={o} offset={o} stopColor={c} />
+      ))}
+    </linearGradient>
+  )
+  return (
+    <defs>
+      {g('cil', [[0, '#6f7780'], [0.18, '#cfd5db'], [0.36, '#fafbfc'], [0.62, '#cdd3da'], [1, '#69717b']])}
+      {g('tam', [[0, '#5b636d'], [0.16, '#bcc3cb'], [0.34, '#f0f3f5'], [0.62, '#b3bac3'], [1, '#535b65']])}
+      {g('arco', [[0, '#1f4f7d'], [0.3, '#3b79b3'], [1, '#143553']])}
+      {g('sat', [[0, '#e3e7eb'], [0.3, '#f7f8fa'], [0.6, '#dde2e7'], [1, '#f1f3f5']], 1, 0.15)}
+      {g('nonio', [[0, '#f3f5f7'], [0.3, '#cdd3da'], [1, '#aab2bb']])}
+      <pattern id={`${id}-mol`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <path d="M0 0H6M0 0V6" stroke="#1f2730" strokeOpacity="0.42" strokeWidth="1.6" />
+        <path d="M2 2H5M2 2V5" stroke="#fff" strokeOpacity="0.4" strokeWidth="0.8" />
+      </pattern>
+    </defs>
+  )
+}
+const useMetales = () => {
+  const id = `m${useId().replace(/[^a-zA-Z0-9]/g, '')}`
+  const style = Object.fromEntries(['cil', 'tam', 'arco', 'sat', 'nonio', 'mol'].map((x) => [`--m-${x}`, `url(#${id}-${x})`])) as CSSProperties
+  return { id, style }
+}
 
 /* ------------------------------------------------------------------ micrómetro */
 
@@ -19,15 +48,21 @@ export const microParts = (v: number) => {
 
 export function MicrometroSvg({ value, help }: { value: number; help: boolean }) {
   const { mm, half, tambor } = microParts(value)
+  const { id, style } = useMetales()
   const k = 16 // px por mm
   const x0 = 30
   const edge = x0 + value * k
   const ly = 70 // línea del fiel
   const sp = 10 // separación de las divisiones del tambor
   return (
-    <svg viewBox="0 0 560 140" className="t2-micro" role="img" aria-label={`Micrómetro marcando ${fmt(value, 2)} mm`}>
+    <svg viewBox="-96 0 806 140" className="t2-micro" style={style} role="img" aria-label={`Micrómetro marcando ${fmt(value, 2)} mm`}>
+      <Metales id={id} />
+      {/* extremo del arco esmaltado, donde nace el cuerpo graduado */}
+      <path d="M-96 6 H-34 Q-6 8 -4 34 V108 Q-8 118 -30 124 L-96 140 Z" className="frame" />
+      <path d="M-92 12 H-36 Q-14 14 -11 34" className="shine" />
+      <rect x={-6} y={28} width={10} height={84} rx={2} className="ratchet" />
       {/* cuerpo y husillo */}
-      <rect x={0} y={44} width={edge + 2} height={52} className="sleeve" />
+      <rect x={0} y={34} width={edge + 2} height={72} className="sleeve" />
       <line x1={0} y1={ly} x2={edge} y2={ly} className="fiel" />
       {Array.from({ length: 26 }, (_, i) => x0 + i * k)
         .filter((x) => x <= edge + 0.1)
@@ -48,7 +83,15 @@ export function MicrometroSvg({ value, help }: { value: number; help: boolean })
         ))}
       {/* tambor */}
       <path d={`M${edge} 22 L${edge + 16} 14 L${edge + 200} 14 L${edge + 200} 126 L${edge + 16} 126 L${edge} 118 Z`} className="thimble" />
-      <rect x={edge + 200} y={30} width={60} height={80} rx={6} className="ratchet" />
+      {/* moleteado del tambor, trinquete y su cuello */}
+      <rect x={edge + 78} y={14} width={104} height={112} className="mol" />
+      {[74, 184].map((q) => (
+        <line key={q} x1={edge + q} x2={edge + q} y1={14} y2={126} className="ring" />
+      ))}
+      <rect x={edge + 200} y={44} width={12} height={52} className="ratchet" />
+      <rect x={edge + 210} y={32} width={56} height={76} rx={6} className="ratchet" />
+      <rect x={edge + 214} y={32} width={44} height={76} className="mol" />
+      <path d={`M${edge} 22 L${edge + 16} 14 V126 L${edge} 118 Z`} className="bevel" />
       <clipPath id="t2-thc">
         <rect x={edge} y={18} width={40} height={104} />
       </clipPath>
@@ -162,6 +205,7 @@ export const gonioParts = (a: number) => {
 export const fmtAng = (deg: number, min: number) => `${deg}° ${String(min).padStart(2, '0')}'`
 
 export function GoniometroSvg({ value, help }: { value: number; help: boolean }) {
+  const { id, style } = useMetales()
   const { deg, min } = gonioParts(value)
   const m = min / 5
   const k = 15 // px por grado en la escala desarrollada
@@ -170,8 +214,10 @@ export function GoniometroSvg({ value, help }: { value: number; help: boolean })
   const X = (g: number) => 20 + (g - from) * k
   const step = 23 / 12 // el nonio: 12 divisiones en 23°
   return (
-    <svg viewBox={`0 0 ${X(to) + 30} 130`} className="t2-gonio" role="img" aria-label={`Goniómetro marcando ${fmtAng(deg, min)}`}>
+    <svg viewBox={`0 0 ${X(to) + 30} 130`} className="t2-gonio" style={style} role="img" aria-label={`Goniómetro marcando ${fmtAng(deg, min)}`}>
+      <Metales id={id} />
       <rect x={0} y={14} width={X(to) + 30} height={50} className="disc" />
+      <line x1={0} x2={X(to) + 30} y1={15.5} y2={15.5} className="shine" />
       {Array.from({ length: to - from + 1 }, (_, i) => {
         const g = from + i
         const h = g % 10 === 0 ? 22 : g % 5 === 0 ? 16 : 10

@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
-import { RoundedBox } from '@react-three/drei'
+import { Caja } from '../../Caja'
 import { Part } from '../../Part'
 import { canvasTex } from '../segundo/soldaduraShared'
 import { BRUSHED_N } from '../compuShared'
@@ -59,7 +59,7 @@ export function HerramientasModel() {
         </group>
       </Part>
       <Part id="punta" offset={[0, 4, 4]} labelAt={[17, 1.5, 12]}>
-        <group position={[16, 0.28, 12]} rotation={[0, -0.05, 0]}>
+        <group position={[16, 0.38, 12]} rotation={[0, -0.05, 0]}>
           <Scriber />
         </group>
       </Part>
@@ -194,9 +194,9 @@ export function EngrafadoModel({ paso }: EngrafadoParams) {
         </mesh>
       </Part>
       {/* referencia: base de apoyo */}
-      <RoundedBox args={[18, 0.6, 11]} radius={0.2} position={[0, -0.4, 0]} receiveShadow>
+      <Caja args={[18, 0.6, 11]} radius={0.2} position={[0, -0.4, 0]} receiveShadow>
         <meshStandardMaterial color="#5b6270" />
-      </RoundedBox>
+      </Caja>
     </group>
   )
 }

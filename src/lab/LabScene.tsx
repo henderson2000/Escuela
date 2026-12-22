@@ -136,7 +136,7 @@ function boxDistance(b: THREE.Box3, center: THREE.Vector3, dir: THREE.Vector3, f
     c.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).sub(center)
     d = Math.max(d, c.dot(dir) + Math.abs(c.dot(right)) / (ty * aspect), c.dot(dir) + Math.abs(c.dot(up)) / ty)
   }
-  return d * 1.16
+  return d * 1.08
 }
 
 function CameraRig({
