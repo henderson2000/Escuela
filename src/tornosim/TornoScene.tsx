@@ -137,6 +137,7 @@ function materialesDePieza() {
 function Workpiece({ sim }: { sim: LatheSim }) {
   const spin = useRef<THREE.Group>(null)
   const ver = useRef(-1)
+  const hecho = useRef(0)
   const geom = useMemo(() => {
     const g = new THREE.BufferGeometry()
     const verts = 2 * MAX_PTS * (SEG + 1)
@@ -180,7 +181,10 @@ function Workpiece({ sim }: { sim: LatheSim }) {
       spin.current.rotation.x = sim.angle
       spin.current.visible = !sim.thrown
     }
-    if (ver.current === sim.version) return
+    // mientras se corta alcanza con rehacer la pieza 25 veces por segundo
+    const ahora = performance.now()
+    if (ver.current === sim.version || ahora - hecho.current < 40) return
+    hecho.current = ahora
     ver.current = sim.version
     const pts = buildProfile(sim)
     const mat = MATERIALS[sim.material]
@@ -535,8 +539,24 @@ function Driver({ sim, view, viewNonce, vibra }: { sim: LatheSim; view: CamView;
   return null
 }
 
+/**
+ * Prepara de entrada los materiales que aparecen después (viruta, refrigerante): si no, la imagen se traba la primera
+ * vez. En compus lentas la sombra se rehace cada tanto; apagarla obligaría a preparar todos los materiales otra vez.
+ */
+function Preparar({ lenta }: { lenta: boolean }) {
+  const { gl, scene, camera } = useThree()
+  const n = useRef(0)
+  useFrame(() => {
+    n.current++
+    if (n.current === 2) gl.compile(scene, camera)
+    gl.shadowMap.autoUpdate = !lenta
+    if (lenta && n.current % 8 === 0) gl.shadowMap.needsUpdate = true
+  })
+  return null
+}
+
 /** Luz principal: la sombra cubre sólo la zona de trabajo, así sale nítida sin gastar de más. */
-function Sol({ sombra }: { sombra: boolean }) {
+function Sol() {
   const ref = useRef<THREE.DirectionalLight>(null)
   useEffect(() => {
     const l = ref.current
@@ -551,7 +571,7 @@ function Sol({ sombra }: { sombra: boolean }) {
     c.updateProjectionMatrix()
     l.shadow.normalBias = 0.02
   }, [])
-  return <directionalLight ref={ref} position={[3, 9, 6]} intensity={1.6} color="#fff4e4" castShadow={sombra} shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} />
+  return <directionalLight ref={ref} position={[3, 9, 6]} intensity={1.6} color="#fff4e4" castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} />
 }
 
 export const TornoScene = memo(function TornoScene({ sim, view, viewNonce, vibra, barra }: { sim: LatheSim; view: CamView; viewNonce: number; vibra: boolean; barra: number }) {
@@ -569,7 +589,8 @@ export const TornoScene = memo(function TornoScene({ sim, view, viewNonce, vibra
       <LocalEnvironment />
       <fog attach="fog" args={['#9aa3ab', 14, 44]} />
       <hemisphereLight args={['#f0f5fb', '#4a4640', 0.25]} />
-      <Sol sombra={level === 0} />
+      <Sol />
+      <Preparar lenta={level > 0} />
       <directionalLight position={[-5, 4, -3]} intensity={0.45} color="#a9c4ff" />
       <group scale={S}>
         <Maquina sim={sim} />
