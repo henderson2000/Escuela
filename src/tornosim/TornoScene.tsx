@@ -307,6 +307,7 @@ function rulo(vueltas: number, radio: number, paso: number, ancho: number) {
 /** color de la viruta: el acero pasa a pajizo y después a azul cuando sale caliente */
 function colorViruta(sim: LatheSim, out: THREE.Color) {
   out.set(MATERIALS[sim.material].color)
+  if (sim.vib > 0.15) out.lerp(TINTE.set('#4a4038'), Math.min(0.6, sim.vib)) // corte forzado: viruta oscura y quebrada
   if (sim.material === 'acero') out.lerp(TINTE.set(sim.heat > 32 ? '#2f49b0' : '#b08433'), Math.min(0.85, Math.max(0, (sim.heat - 10) / 30)))
   return out
 }
@@ -322,7 +323,7 @@ function VirutaLarga({ sim }: { sim: LatheSim }) {
   useFrame((_, dt) => {
     const m = ref.current
     if (!m) return
-    const on = sim.cutting && !sim.broken && sim.material !== 'bronce' && !sim.tailNear
+    const on = sim.cutting && !sim.broken && sim.material !== 'bronce' && !sim.tailNear && sim.vib < 0.3
     largo.current = on ? largo.current + dt * 0.9 : 0
     if (largo.current > 1) largo.current = 0.12 // se corta sola y empieza otra
     m.visible = on
@@ -337,6 +338,56 @@ function VirutaLarga({ sim }: { sim: LatheSim }) {
     <mesh ref={ref} geometry={geo} visible={false} castShadow>
       <meshStandardMaterial ref={mat} metalness={0.9} roughness={0.25} side={THREE.DoubleSide} />
     </mesh>
+  )
+}
+
+/** Chorro de refrigerante: sale de la boquilla y cae sobre la punta que está cortando, con salpicaduras. */
+const BOQUILLA = new THREE.Vector3(44 - 25 - 20, 45, -60) // respecto del carro (mm)
+const GOTAS = 26
+function Refrigerante({ sim }: { sim: LatheSim }) {
+  const chorro = useRef<THREE.Mesh>(null)
+  const gotas = useRef<THREE.InstancedMesh>(null)
+  const st = useMemo(() => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), d: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), m: new THREE.Matrix4() }), [])
+  const fase = useMemo(() => Array.from({ length: GOTAS }, () => [Math.random(), Math.random() * 2 * Math.PI, 0.5 + Math.random()]), [])
+  useFrame(() => {
+    const c = chorro.current
+    const g = gotas.current
+    if (!c || !g) return
+    c.visible = g.visible = sim.coolant
+    if (!sim.coolant) return
+    const { a, b, d, up, m } = st
+    a.copy(BOQUILLA)
+    a.x += sim.carX
+    // cae sobre la pieza, justo arriba del filo (o en la entrada de la broca)
+    if (sim.tailNear) b.set(sim.length(), sim.stockR * 0.4, 0)
+    else b.set(sim.x + 1, 2, Math.max(2, sim.rad))
+    d.subVectors(b, a)
+    const L = d.length()
+    c.position.copy(a).addScaledVector(d, 0.5)
+    c.quaternion.setFromUnitVectors(up, d.normalize())
+    const late = 1 + 0.08 * Math.sin(performance.now() * 0.03)
+    c.scale.set(late, L, late)
+    const t = performance.now() / 1000
+    fase.forEach(([f, ang, v], i) => {
+      const u = (t * 1.8 * v + f) % 1
+      m.makeScale(1 - u * 0.5, 1 - u * 0.5, 1 - u * 0.5)
+      m.setPosition(b.x + Math.cos(ang) * 22 * u * v, b.y + 26 * u * v - 95 * u * u, b.z + Math.sin(ang) * 22 * u * v)
+      g.setMatrixAt(i, m)
+    })
+    g.instanceMatrix.needsUpdate = true
+  })
+  const mat = <meshStandardMaterial color="#f0f6f3" transparent opacity={0.78} roughness={0.08} metalness={0.1} depthWrite={false} />
+  return (
+    <>
+      <mesh ref={chorro} visible={false}>
+        <cylinderGeometry args={[2.3, 3.2, 1, 10, 1, true]} />
+        {mat}
+      </mesh>
+      <instancedMesh ref={gotas} args={[undefined, undefined, GOTAS]} visible={false} frustumCulled={false}>
+        <sphereGeometry args={[1.1, 6, 5]} />
+        {mat}
+      </instancedMesh>
+    </>
   )
 }
 
@@ -360,7 +411,7 @@ function Chips({ sim }: { sim: LatheSim }) {
           v: new THREE.Vector3((Math.random() - 0.3) * 80, 60 + Math.random() * 120, 60 + Math.random() * 80),
           life: 1.4,
           rot: Math.random() * 6,
-          size: sim.material === 'bronce' ? 0.25 + Math.random() * 0.25 : 0.6 + Math.random() * 0.8,
+          size: sim.material === 'bronce' ? 0.25 + Math.random() * 0.25 : sim.vib > 0.3 ? 0.35 + Math.random() * 1.5 : 0.6 + Math.random() * 0.8,
           color: colorViruta(sim, new THREE.Color()).getHex(),
         })
     }
@@ -420,7 +471,7 @@ function Quality({ onSlow }: { onSlow: () => void }) {
 const foco = (sim: LatheSim) => (sim.tailNear ? new THREE.Vector3(Math.max(sim.length(), sim.drillX), 0, 0) : new THREE.Vector3(sim.x, 0, sim.rad))
 
 /** avanza la simulación en cada cuadro y mueve la cámara a la vista pedida */
-function Driver({ sim, view, viewNonce }: { sim: LatheSim; view: CamView; viewNonce: number }) {
+function Driver({ sim, view, viewNonce, vibra }: { sim: LatheSim; view: CamView; viewNonce: number; vibra: boolean }) {
   const controls = useThree((s) => s.controls) as unknown as OrbitControlsImpl | null
   const camera = useThree((s) => s.camera)
   const follow = useRef<THREE.Vector3 | null>(null)
@@ -439,7 +490,11 @@ function Driver({ sim, view, viewNonce }: { sim: LatheSim; view: CamView; viewNo
     }
   }, [view, viewNonce, controls, camera, sim])
 
+  // la sacudida se suma al dibujar y se descuenta en el cuadro siguiente: la cámara nunca se corre de lugar
+  const temblor = useRef(new THREE.Vector3())
   useFrame((_, dt) => {
+    camera.position.sub(temblor.current)
+    temblor.current.set(0, 0, 0)
     // varios pasos chicos por cuadro: el corte queda prolijo aunque la computadora sea lenta
     const d = Math.min(dt, 0.1) * sim.timeScale
     const n = Math.max(1, Math.ceil(d / (1 / 120)))
@@ -469,6 +524,13 @@ function Driver({ sim, view, viewNonce }: { sim: LatheSim; view: CamView; viewNo
         follow.current = null
       }
     }
+    if (vibra && sim.vib > 0.03) {
+      const d = controls ? camera.position.distanceTo(controls.target) : 3
+      const k = sim.vib * d * 0.0022
+      const t = performance.now() / 1000
+      temblor.current.set(Math.sin(t * 97) * k * 0.6, Math.sin(t * 131 + 1) * k, 0)
+      camera.position.add(temblor.current)
+    }
   })
   return null
 }
@@ -492,7 +554,7 @@ function Sol({ sombra }: { sombra: boolean }) {
   return <directionalLight ref={ref} position={[3, 9, 6]} intensity={1.6} color="#fff4e4" castShadow={sombra} shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} />
 }
 
-export const TornoScene = memo(function TornoScene({ sim, view, viewNonce, barra }: { sim: LatheSim; view: CamView; viewNonce: number; barra: number }) {
+export const TornoScene = memo(function TornoScene({ sim, view, viewNonce, vibra, barra }: { sim: LatheSim; view: CamView; viewNonce: number; vibra: boolean; barra: number }) {
   const v = VIEWS.operador
   // en computadoras lentas se bajan sombras y resolución (la simulación es la misma)
   const [level, setLevel] = useState(0)
@@ -513,6 +575,7 @@ export const TornoScene = memo(function TornoScene({ sim, view, viewNonce, barra
         <Maquina sim={sim} />
         <Plato sim={sim} barra={barra} />
         <Cola sim={sim} />
+        <Refrigerante sim={sim} />
         <Workpiece sim={sim} />
         <Carros sim={sim} />
         <Chips sim={sim} />
@@ -520,7 +583,7 @@ export const TornoScene = memo(function TornoScene({ sim, view, viewNonce, barra
         <Taller />
       </group>
       <OrbitControls makeDefault target={v.target.map((p) => p * S) as [number, number, number]} minDistance={0.4} maxDistance={12} maxPolarAngle={Math.PI * 0.52} />
-      <Driver sim={sim} view={view} viewNonce={viewNonce} />
+      <Driver sim={sim} view={view} viewNonce={viewNonce} vibra={vibra} />
       {level < 2 && <Quality key={level} onSlow={() => setLevel((l) => l + 1)} />}
     </Canvas>
   )

@@ -51,6 +51,10 @@ export function PanelTorreta({ sim }: { sim: LatheSim }) {
       <p className="ts-note">{TOOLS[sim.tool].use}</p>
       <Meter label="Filo" value={100 - sim.wear} bad={sim.wear > 70} />
       <Meter label="Temperatura" value={sim.heat} bad={sim.heat > 60} hot />
+      <button className={'ts-switch' + (sim.coolant ? ' on' : '')} aria-pressed={sim.coolant} data-guia="refrigerante" onClick={() => (sim.coolant = !sim.coolant)}>
+        <span className="knob" />
+        {sim.coolant ? 'Refrigerante abierto' : 'Refrigerante cerrado'}
+      </button>
       {sim.broken && <p className="ts-bad">La cuchilla está rota.</p>}
       <button className="btn small" onClick={() => sim.changeTool()}>
         🔧 Cambiar cuchilla
@@ -148,7 +152,7 @@ export function PanelContrapunta({ sim }: { sim: LatheSim }) {
           <Meter label="Viruta" value={(sim.packed / (12 * r)) * 100} bad={sim.packed > 6 * r} />
         </>
       ) : (
-        <p className="ts-note">Primero la broca de centrar, después la mecha. Al acercarla, el carro se corre solo hacia el plato.</p>
+        <p className="ts-note">Primero la broca de centrar, después la broca del diámetro que pide el plano. Al acercarla, el carro se corre solo hacia el plato.</p>
       )}
       {sim.drillBroken && (
         <>

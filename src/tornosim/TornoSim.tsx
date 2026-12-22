@@ -4,10 +4,27 @@ import { TornoScene, type CamView } from './TornoScene'
 import { BotonTuerca, PanelCharriot, PanelContrapunta, PanelRosca, PanelTorreta, useWatch } from './Paneles'
 import { Plano } from './Plano'
 import { Volante } from './Volante'
+import { SonidoTorno } from './sonido'
 import './tornosim.css'
 
 const fmt = (v: number, d = 2) => v.toFixed(d).replace('.', ',')
 const BEST_KEY = 'torno-sim-notas' // nota por cota (la anterior se calculaba distinto)
+
+/** preferencias que se recuerdan en esta computadora */
+const leer = (k: string, def: boolean) => {
+  try {
+    return (localStorage.getItem(k) ?? (def ? '1' : '0')) === '1'
+  } catch {
+    return def
+  }
+}
+const guardar = (k: string, v: boolean) => {
+  try {
+    localStorage.setItem(k, v ? '1' : '0')
+  } catch {
+    /* sin almacenamiento */
+  }
+}
 
 function loadBest(): Record<string, number> {
   try {
@@ -62,6 +79,35 @@ export function TornoSim() {
   const [best, setBest] = useState(loadBest)
   const held = useRef<Record<Axis, number>>({ x: 0, r: 0, c: 0, q: 0 })
   const [toast, setToast] = useState<Incident | null>(null)
+
+  const [sonidoOn, setSonidoOn] = useState(() => leer('torno-sim-sonido', true))
+  const [vibraOn, setVibraOn] = useState(() => leer('torno-sim-vibracion', !window.matchMedia('(prefers-reduced-motion: reduce)').matches))
+  const sonido = useRef<SonidoTorno | null>(null)
+
+  useEffect(() => {
+    const s = new SonidoTorno(sim)
+    s.on = leer('torno-sim-sonido', true)
+    sonido.current = s
+    const despertar = () => s.despertar()
+    window.addEventListener('pointerdown', despertar)
+    window.addEventListener('keydown', despertar)
+    const id = window.setInterval(() => s.actualizar(), 50)
+    return () => {
+      window.clearInterval(id)
+      window.removeEventListener('pointerdown', despertar)
+      window.removeEventListener('keydown', despertar)
+      s.cerrar()
+    }
+  }, [sim])
+  const cambiarSonido = () => {
+    const v = !sonidoOn
+    setSonidoOn(v)
+    guardar('torno-sim-sonido', v)
+    if (sonido.current) {
+      sonido.current.on = v
+      sonido.current.despertar()
+    }
+  }
 
   const mission: Mission | null = MISSIONS.find((m) => m.id === missionId) ?? null
 
@@ -222,6 +268,9 @@ export function TornoSim() {
           ↺ Pieza nueva
         </button>
         <span className="grow" />
+        <button className="btn small ghost" onClick={cambiarSonido} aria-pressed={sonidoOn}>
+          {sonidoOn ? '🔊 Sonido' : '🔇 Sin sonido'}
+        </button>
         <div className="ts-views">
           {(['operador', 'arriba', 'detalle'] as CamView[]).map((v) => (
             <button key={v} className={'btn small ' + (view === v ? 'primary' : 'ghost')} onClick={() => (setView(v), setViewNonce((n) => n + 1))}>
@@ -234,7 +283,7 @@ export function TornoSim() {
       <div className="ts-main">
         <div className="ts-work">
         <div className="ts-stage">
-          <TornoScene sim={sim} view={view} viewNonce={viewNonce} barra={mission ? (mission.stockD ?? 2 * STOCK_R) / 2 : freeD / 2} />
+          <TornoScene sim={sim} view={view} viewNonce={viewNonce} vibra={vibraOn} barra={mission ? (mission.stockD ?? 2 * STOCK_R) / 2 : freeD / 2} />
           <Hud sim={sim} />
           {sim.thrown && (
             <div className="ts-alert">
@@ -314,6 +363,9 @@ export function TornoSim() {
             )}
           </div>
           <div className="ts-dock-foot">
+            <label className="ts-check small">
+              <input type="checkbox" checked={vibraOn} onChange={(e) => (setVibraOn(e.target.checked), guardar('torno-sim-vibracion', e.target.checked))} /> Sentir la vibración en la imagen
+            </label>
             <label className="ts-check small">
               <input type="checkbox" checked={showReal} onChange={(e) => setShowReal(e.target.checked)} /> Ayuda: mostrar medidas reales
             </label>
