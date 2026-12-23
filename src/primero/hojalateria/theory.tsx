@@ -1,3 +1,4 @@
+import { PasosEngrafado, PunzonMatriz } from './dibujos'
 import { useEffect, useState } from 'react'
 import type { Topic } from '../../data/theory'
 import { Readout, Slider } from '../../components/ui'
@@ -277,6 +278,8 @@ export const HOJALATERIA1_TOPICS: Topic[] = [
             paneles (techos, cubiertas, campanas).
           </li>
         </ul>
+        <PunzonMatriz />
+        <PasosEngrafado />
         <p className="hint">Probá la plegadora y el engrafado en la sección 3D.</p>
       </>
     ),

@@ -6,6 +6,7 @@ import { useSub } from '../../lib/nav'
 import { sectionShape, FORMA_INFO } from '../../three/models/primero/Lima.data'
 import type { Forma } from '../../three/models/primero/Lima'
 import { ETAPAS } from '../../three/models/primero/Martillo.data'
+import { LimaChica, PartesLima } from './dibujos'
 import './a1.css'
 
 /* ------------------------------------------------------------------ simuladores chicos */
@@ -35,6 +36,13 @@ function SurfaceDemo({ stages = ['desbastado', 'afinado', 'pulido'] as Stage[] }
         options={stages.map((s) => ({ value: s, label: s === 'desbastado' ? (stages.length === 2 ? 'Desbastado' : '1. Desbastado') : s === 'afinado' ? '2. Afinado' : stages.length === 2 ? 'Acabado' : '3. Pulido' }))}
       />
       <svg viewBox="0 0 300 80" className="a1-surface" role="img" aria-label="Perfil de la superficie">
+        <defs>
+          <linearGradient id="a1-corte" x1={0} y1={0} x2={0} y2={1}>
+            <stop offset={0} stopColor="#dbe3ec" />
+            <stop offset={0.35} stopColor="#8b97a5" />
+            <stop offset={1} stopColor="#4a5563" />
+          </linearGradient>
+        </defs>
         <path d={d} className={`surf ${st}`} />
       </svg>
       <Readout label="Herramienta" value={info.lima} />
@@ -55,7 +63,9 @@ function SizeDemo() {
       <Slider label="Tamaño de la lima" value={lima} min={3} max={20} step={1} onChange={setLima} format={(x) => `${x}" (${Math.round(x * 25.4)} mm de cuerpo)`} />
       <svg viewBox="0 0 320 70" className="a1-size" role="img" aria-label="Lima sobre la pieza">
         <rect x={160 - pieza * 0.6} y={40} width={pieza * 1.2} height={22} className="piece" />
-        <rect x={160 - cuerpo * 0.3} y={30} width={cuerpo * 0.6} height={8} className={`file ${verdict.ok ? 'ok' : 'bad'}`} />
+        <g transform="translate(160 34)">
+          <LimaChica largo={cuerpo * 0.6} alto={11} color={verdict.ok ? '#38bdf8' : '#f87171'} />
+        </g>
       </svg>
       <p className={`feedback ${verdict.ok ? 'ok' : 'bad'}`}>{verdict.t}</p>
     </div>
@@ -156,17 +166,23 @@ function PostureDemo() {
       />
       <svg viewBox="-150 -10 300 200" className="a1-posture" role="img" aria-label={`Posición de los pies para ${mano}`}>
         <rect x={-120} y={0} width={240} height={26} className="bench" />
-        <rect x={-22} y={20} width={44} height={20} className="vise" />
+        <path d="M-120 8 Q0 2 120 9 M-120 18 Q-20 24 120 17" className="veta" />
+        <rect x={-24} y={18} width={48} height={11} rx={2} className="vise" />
+        <rect x={-24} y={31} width={48} height={9} rx={2} className="vise" />
+        <rect x={-4} y={38} width={8} height={14} rx={3} className="vise" />
+        <rect x={-18} y={50} width={36} height={4} rx={2} className="vise" />
         <text x={0} y={16} className="lbl">
           banco y morsa
         </text>
         <g transform={`scale(${flip} 1)`}>
           {/* pie adelantado (izquierdo en diestros) y pie atrás */}
           <g transform="translate(-34 92) rotate(-20)">
-            <ellipse rx={13} ry={26} className="foot front" />
+            <path d="M-9 26 Q-12 18 -9 6 Q-15 -8 -11 -20 Q-4 -31 5 -28 Q14 -22 13 -8 Q9 6 10 18 Q8 28 0 28 Q-6 29 -9 26z" className="foot front" />
+            <path d="M-8 5 H9 M-9 -9 H11" className="suela" />
           </g>
           <g transform="translate(30 150) rotate(45)">
-            <ellipse rx={13} ry={26} className="foot" />
+            <path d="M-9 26 Q-12 18 -9 6 Q-15 -8 -11 -20 Q-4 -31 5 -28 Q14 -22 13 -8 Q9 6 10 18 Q8 28 0 28 Q-6 29 -9 26z" className="foot" />
+            <path d="M-8 5 H9 M-9 -9 H11" className="suela" />
           </g>
           <line x1={-34} y1={92} x2={30} y2={150} className="dash" />
         </g>
@@ -234,7 +250,7 @@ function DirectionDemo() {
           {pass === 1 && strokes(a2, 's2')}
         </g>
         <g transform={`translate(${80 + Math.cos(fa) * (t - 0.5) * 70} ${60 + Math.sin(fa) * (t - 0.5) * 70}) rotate(${(fa * 180) / Math.PI})`}>
-          <rect x={-30} y={-4} width={60} height={8} rx={2} className="file" />
+          <LimaChica largo={64} alto={11} />
         </g>
       </svg>
       <p className="hint">
@@ -323,6 +339,7 @@ export const AJUSTE1_TOPICS: Topic[] = [
           La <b>lima</b> es una varilla de <b>acero templado</b> de sección variada, cuyas caras tienen un estriado (dientes) para rebajar y
           pulir superficies.
         </p>
+        <PartesLima />
         <div className="table-wrap">
           <table>
             <thead>

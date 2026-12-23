@@ -12,12 +12,12 @@
   border: 1px solid var(--line);
 }
 .a1-surface .surf {
-  fill: #9aa3ad;
+  fill: url(#a1-corte);
   stroke: #e2e8f0;
   stroke-width: 1;
 }
 .a1-surface .surf.pulido {
-  fill: #cbd5e1;
+  stroke: #ffffff;
 }
 .a1-size .piece {
   fill: #64748b;
@@ -112,4 +112,11 @@
 .a1-dir .file {
   fill: #36c2ff;
   opacity: 0.85;
+}
+
+.a1-posture .veta,
+.a1-posture .suela {
+  fill: none;
+  stroke: #00000055;
+  stroke-width: 1.4;
 }

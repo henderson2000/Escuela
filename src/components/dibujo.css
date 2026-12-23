@@ -1,0 +1,21 @@
+/* Dibujos de la teoría: láminas con metal, calor y rótulos */
+.dib { margin: 12px 0; }
+.dib svg { display: block; width: 100%; height: auto; max-width: 720px; margin: 0 auto; background: #0c1320; border: 1px solid var(--line); border-radius: 12px; }
+.dib figcaption { text-align: center; font-size: 0.82rem; color: var(--muted, #93a1b5); margin-top: 6px; }
+.dib text { fill: #e6edf6; font: 600 13px system-ui, sans-serif; }
+.dib text.chico { font-size: 11.5px; font-weight: 500; fill: #a9b7ca; }
+.dib text.medio { text-anchor: middle; }
+.dib text.fin { text-anchor: end; }
+.dib .guia { stroke: #7f93ad; stroke-width: 1; fill: none; }
+.dib .cota { stroke: #38bdf8; stroke-width: 1.4; fill: none; }
+.dib .cota-t { fill: #7dd3fc; }
+.dib .bien { fill: #4ade80; }
+.dib .mal { fill: #f87171; }
+.dib-varios { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 10px; margin: 12px 0; }
+.dib-varios .dib { margin: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .dib .late { animation: dib-late 0.45s infinite alternate; }
+  .dib .gota { animation: dib-gota 0.9s infinite ease-in; }
+}
+@keyframes dib-late { from { opacity: 0.7; } to { opacity: 1; } }
+@keyframes dib-gota { from { transform: translateY(0); } to { transform: translateY(20px); } }

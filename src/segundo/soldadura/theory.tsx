@@ -3,6 +3,7 @@ import type { Topic } from '../../data/theory'
 import { Field, Formula, Readout, Segmented, Slider } from '../../components/ui'
 import { SubLink } from '../../lib/nav'
 import { filtroDin, recomendada } from '../../three/models/segundo/Soldadura.data'
+import { AnguloYArco, CordonesIntensidad, CorteArco, TiposDeUnion } from './dibujos'
 import './s2.css'
 
 const fmt = (n: number, d = 2) => (Number.isFinite(n) ? Number(n.toFixed(d)).toString().replace('.', ',') : '—')
@@ -240,6 +241,7 @@ export const SOLDADURA2_TOPICS: Topic[] = [
           funciona <b>menos de la mitad</b> del tiempo total, pero un soldador eficiente igual es muy productivo.
         </p>
         <h4>Cómo se forma el cordón</h4>
+        <CorteArco />
         <ol>
           <li>Con el arco encendido, la temperatura sube casi al instante entre la punta del electrodo y la pieza.</li>
           <li>El metal del electrodo se funde y es proyectado en gotitas hacia un pequeño cráter fundido: el <b>charco de fusión</b>.</li>
@@ -352,6 +354,7 @@ export const SOLDADURA2_TOPICS: Topic[] = [
         </p>
         <Formula>Regla práctica: 35 a 40 A por cada mm de diámetro</Formula>
         <Intensidad />
+        <CordonesIntensidad />
         <div className="s2-two">
           <div>
             <h4>Intensidad exagerada</h4>
@@ -405,6 +408,7 @@ export const SOLDADURA2_TOPICS: Topic[] = [
           <li>Se separa el electrodo unos milímetros para mantener el arco y se lo ubica en posición.</li>
           <li>Se avanza lento y parejo, buscando un cordón homogéneo en ancho, altura y penetración.</li>
         </ol>
+        <AnguloYArco />
         <h4>Longitud del arco</h4>
         <p>
           Distancia entre la punta del electrodo y la pieza: <b>aproximadamente igual al diámetro</b> del electrodo. Como el electrodo se consume, hay que ir
@@ -447,6 +451,7 @@ export const SOLDADURA2_TOPICS: Topic[] = [
         <p>
           <b>Tipo de unión</b>: cómo están ubicadas las piezas entre sí. <b>A tope</b>, <b>en ángulo</b>, <b>en T</b> y <b>solapadas</b>.
         </p>
+        <TiposDeUnion />
         <p>
           <b>Posición</b>: cómo se presentan las piezas. <b>Plana</b>, <b>horizontal</b>, <b>vertical</b> y <b>sobre cabeza</b>.
         </p>
