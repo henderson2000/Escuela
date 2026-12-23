@@ -3,7 +3,6 @@
 // del modelo: `size` es el radio de la esfera que lo envuelve.
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { normalTex } from '../three/models/segundo/soldaduraShared'
 import type { EnvName } from '../lib/subject'
 
 export type { EnvName }
@@ -166,29 +165,11 @@ export function usePegboard() {
 
 /* ------------------------------------------------------------------ piezas del ambiente */
 
-/** Chapa antideslizante: gotas en relieve cruzadas (sólo relieve, para que no compita con el modelo). */
-const DIAMANTE_N = normalTex(
-  256,
-  (x, y) => {
-    let h = 0
-    for (const [cx, cy, s] of [[64, 64, 1], [192, 192, 1], [192, 64, -1], [64, 192, -1]]) {
-      const dx = x - cx
-      const dy = y - cy
-      const a = (dx + s * dy) * 0.707
-      const b = (dx - s * dy) * 0.707
-      h = Math.max(h, 1 - (a / 62) ** 2 - (b / 17) ** 2)
-    }
-    return Math.sqrt(Math.max(0, h)) * 9
-  },
-  0.55,
-)
-
-export function Floor({ size, map, normalMap, normalRepeat = 1, color = '#ffffff', roughness = 0.9, metalness = 0, y = 0 }: { size: number; map?: THREE.Texture; normalMap?: THREE.Texture | null; normalRepeat?: number; color?: string; roughness?: number; metalness?: number; y?: number }) {
-  if (normalMap) normalMap.repeat.set(normalRepeat, normalRepeat)
+export function Floor({ size, map, color = '#ffffff', roughness = 0.9, metalness = 0, y = 0 }: { size: number; map?: THREE.Texture; color?: string; roughness?: number; metalness?: number; y?: number }) {
   return (
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, y - 0.001, 0]} receiveShadow>
       <planeGeometry args={[size, size]} />
-      <meshStandardMaterial map={map} normalMap={normalMap ?? null} color={color} roughness={roughness} metalness={metalness} envMapIntensity={0.55} />
+      <meshStandardMaterial map={map} color={color} roughness={roughness} metalness={metalness} envMapIntensity={0.55} />
     </mesh>
   )
 }
@@ -349,18 +330,7 @@ function Banco({ size }: { size: number }) {
 }
 
 function Soldadura({ size }: { size: number }) {
-  const plate = useTex(
-    512,
-    512,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#5b6066'
-      ctx.fillRect(0, 0, w, h)
-      noise(ctx, w, h, 12)
-      blotches(ctx, w, h, 14, 'rgba(24,21,18,0.22)', 130)
-      blotches(ctx, w, h, 10, 'rgba(150,156,164,0.08)', 130)
-    },
-    [10, 10],
-  )
+  const floor = useConcrete(8)
   const brick = useTex(
     512,
     512,
@@ -384,7 +354,7 @@ function Soldadura({ size }: { size: number }) {
   const h = size * 3.2
   return (
     <group>
-      <Floor size={size * 30} map={plate} normalMap={DIAMANTE_N} normalRepeat={60} roughness={0.5} metalness={0.55} />
+      <Floor size={size * 30} map={floor} color="#8d9095" roughness={0.7} />
       <Walls dist={d} height={h} map={brick} />
       <Sign position={[size * 0.6, h * 0.62, -d + size * 0.02]} w={size * 1.2} text="¡PELIGRO!" sub={'Arco eléctrico\nUsá la máscara'} color="#dc2626" />
     </group>

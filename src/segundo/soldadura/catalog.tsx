@@ -127,6 +127,10 @@ function CordonControls({ params, set }: { params: CordonParams; set: (p: Partia
   const [lo, hi] = recomendada(params.diametro)
   return (
     <>
+      <button type="button" className="btn primary" onClick={() => set({ pasada: (params.pasada ?? 0) + 1 })}>
+        ▶ Soldar el cordón
+      </button>
+      <p className="hint">Elegí los valores, tocá Soldar y mirá cómo se forma el cordón.</p>
       <Field label="Electrodo">
         <Segmented<number> value={params.diametro} onChange={(diametro) => set({ diametro, corriente: Math.round(37.5 * diametro) })} options={DIAMS.slice(0, 4).map((x) => ({ value: x, label: `${fmtD(x)} mm` }))} />
       </Field>

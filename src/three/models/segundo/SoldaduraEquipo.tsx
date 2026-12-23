@@ -1,11 +1,10 @@
-import { useMemo, useRef } from 'react'
+import { useMemo } from 'react'
 import * as THREE from 'three'
-import { useFrame } from '@react-three/fiber'
-import { RoundedBox } from '@react-three/drei'
+import { Caja } from '../../Caja'
 import { Part, type Vec3 } from '../../Part'
 import { useCanvasTexture } from '../../helpers'
-import { useKeepRendering } from '../../keepRendering'
-import { GLOW, HOT_GRAD, MILL_TEX, PLASTIC_N, POWDER_N, beadGeometry, blotch, canvasTex, drawPlate, rng, speckle } from './soldaduraShared'
+import { Arc } from './Arco'
+import { BEAD_TEX, HOT_GRAD, MILL_TEX, PLASTIC_N, POWDER_N, beadGeometry, blotch, canvasTex, drawPlate, rng, speckle } from './soldaduraShared'
 
 /* ------------------------------------------------------------------ */
 /* Puesto de soldadura por arco con electrodo revestido.               */
@@ -59,9 +58,9 @@ const MAT = {
   table: std('#c3c6ca', 0.55, 0.6, { map: TABLE_TEX ?? undefined }),
   tableDark: std('#a3a6ab', 0.55, 0.58, { map: TABLE_TEX ?? undefined }),
   mill: std('#e3e6ea', 0.6, 0.55, { map: MILL_TEX ?? undefined }),
-  bead: std('#a9adb3', 0.85, 0.36),
+  bead: std('#d6d9dc', 0.8, 0.42, { map: BEAD_TEX ?? undefined }),
   slag: std('#2d2a27', 0.1, 0.22, { clearcoat: 0.9, clearcoatRoughness: 0.15 }),
-  case: std('#1f5aa8', 0.25, 0.42, { clearcoat: 0.25, clearcoatRoughness: 0.5, normalMap: POWDER_N ?? undefined, normalScale: new THREE.Vector2(0.35, 0.35) }),
+  case: std('#1c519a', 0.2, 0.46, { clearcoat: 0.25, clearcoatRoughness: 0.5, normalMap: POWDER_N ?? undefined, normalScale: new THREE.Vector2(0.35, 0.35) }),
   bezel: std('#1b1c1f', 0.05, 0.55, { normalMap: PLASTIC_N ?? undefined, normalScale: new THREE.Vector2(0.3, 0.3) }),
   rubber: std('#151515', 0, 0.72),
   cable: std('#121212', 0, 0.55, { clearcoat: 0.2, clearcoatRoughness: 0.6 }),
@@ -75,97 +74,6 @@ const MAT = {
   wood: std('#9a6a3c', 0, 0.7),
   flux: std('#cbbf9f', 0, 0.9),
   white: std('#e8e8e8', 0, 0.5),
-}
-
-/* ================================================================== arco */
-
-/** Arco eléctrico: resplandor, luz que parpadea, chispas con trayectoria y humo. `u` = tamaño (1 = 10 cm). */
-function Arc({ power, u = 1 }: { power: number; u?: number }) {
-  const core = useRef<THREE.Mesh>(null)
-  const glow = useRef<THREE.Sprite>(null)
-  const halo = useRef<THREE.Sprite>(null)
-  const light = useRef<THREE.PointLight>(null)
-  const warm = useRef<THREE.PointLight>(null)
-  const sparks = useRef<THREE.InstancedMesh>(null)
-  const smoke = useRef<THREE.Group>(null)
-  const N = 48
-  const dummy = useMemo(() => new THREE.Object3D(), [])
-  const seeds = useMemo(() => {
-    const r = rng(29)
-    return Array.from({ length: N }, () => {
-      const a = r() * Math.PI * 2
-      const sp = 0.6 + r() * 1.4
-      return { vx: Math.cos(a) * sp * 1.2 + 0.4, vz: Math.sin(a) * sp, vy: 0.8 + r() * 1.6, life: 0.35 + r() * 0.5, off: r() }
-    })
-  }, [])
-  useKeepRendering(true)
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime
-    const f = 0.8 + Math.sin(t * 61) * 0.1 + Math.sin(t * 23.7) * 0.08 + Math.sin(t * 7.3) * 0.05
-    core.current?.scale.setScalar(f)
-    glow.current?.scale.setScalar(u * 1.1 * f * (0.7 + power * 0.5))
-    halo.current?.scale.setScalar(u * 4 * (0.85 + 0.15 * f) * (0.6 + power * 0.4))
-    if (light.current) light.current.intensity = 7 * power * f
-    if (warm.current) warm.current.intensity = 1.2 * power * (0.9 + 0.1 * Math.sin(t * 13))
-    const m = sparks.current
-    if (m) {
-      const g = 4.2
-      seeds.forEach((s, i) => {
-        const k = ((t / s.life + s.off) % 1) * s.life
-        const vx = s.vx * power
-        const vy = s.vy * power
-        const vz = s.vz * power
-        const p = new THREE.Vector3(vx * k, vy * k - 0.5 * g * k * k, vz * k).multiplyScalar(u)
-        const v = new THREE.Vector3(vx, vy - g * k, vz)
-        dummy.position.copy(p)
-        dummy.lookAt(p.clone().add(v))
-        const len = Math.min(0.12, v.length() * 0.035) * u
-        const fade = 1 - k / s.life
-        dummy.scale.set(fade, fade, len / (0.01 * u))
-        dummy.updateMatrix()
-        m.setMatrixAt(i, dummy.matrix)
-      })
-      m.instanceMatrix.needsUpdate = true
-    }
-    smoke.current?.children.forEach((c, i) => {
-      const k = (t * 0.35 + i / 6) % 1
-      c.position.set(Math.sin(i * 2.1 + t * 0.6) * 0.15 * u * k, (0.1 + k * 2.4) * u, Math.cos(i * 1.7) * 0.1 * u * k)
-      c.scale.setScalar(u * (0.25 + k * 1.1))
-      ;((c as THREE.Sprite).material as THREE.SpriteMaterial).opacity = 0.16 * Math.sin(k * Math.PI)
-    })
-  })
-  return (
-    <group>
-      <mesh ref={core}>
-        <sphereGeometry args={[0.035 * u, 16, 12]} />
-        <meshBasicMaterial color="#ffffff" toneMapped={false} />
-      </mesh>
-      <sprite ref={glow}>
-        <spriteMaterial map={GLOW ?? undefined} color="#dff4ff" blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
-      </sprite>
-      <sprite ref={halo}>
-        <spriteMaterial map={GLOW ?? undefined} color="#5fb4ff" opacity={0.35} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
-      </sprite>
-      <pointLight ref={light} color="#d6efff" distance={60 * u} decay={1.2} position={[0, 0.9 * u, 0.2 * u]} />
-      <pointLight ref={warm} color="#ff8a3d" distance={6 * u} decay={2} position={[0, 0.08 * u, 0]} />
-      <instancedMesh ref={sparks} args={[undefined, undefined, N]} frustumCulled={false}>
-        <boxGeometry args={[0.006 * u, 0.006 * u, 0.01 * u]} />
-        <meshBasicMaterial color="#ffd27a" toneMapped={false} />
-      </instancedMesh>
-      <group ref={smoke}>
-        {Array.from({ length: 6 }, (_, i) => (
-          <sprite key={i}>
-            <spriteMaterial map={GLOW ?? undefined} color="#9ca3af" transparent opacity={0.1} depthWrite={false} />
-          </sprite>
-        ))}
-      </group>
-      {/* charco de fusión */}
-      <mesh position={[0, -0.028 * u, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[1.25, 1, 1]}>
-        <circleGeometry args={[0.055 * u, 24]} />
-        <meshBasicMaterial color="#ffe08a" toneMapped={false} />
-      </mesh>
-    </group>
-  )
 }
 
 /* ================================================================== mesa de soldar */
@@ -372,10 +280,10 @@ function Maquina({ amperaje, encendido }: { amperaje: number; encendido: boolean
       <Part id="maquina" offset={[-2, 0, 0]} labelAt={[0, h + 1.2, 0]}>
         <group position={[0, cy, 0]}>
           {/* gabinete de chapa pintada */}
-          <RoundedBox args={[w, h, d - 0.6]} radius={0.08} smoothness={3} material={MAT.case} castShadow receiveShadow />
+          <Caja args={[w, h, d - 0.6]} radius={0.08} smoothness={3} material={MAT.case} castShadow receiveShadow />
           {/* marcos de plástico de adelante y de atrás (también son las patas) */}
           {[-1, 1].map((s) => (
-            <RoundedBox key={s} args={[w + 0.2, h + 0.2, 0.5]} radius={0.14} smoothness={4} position={[0, 0, s * (d / 2 - 0.25)]} material={MAT.bezel} castShadow />
+            <Caja key={s} args={[w + 0.2, h + 0.2, 0.5]} radius={0.14} smoothness={4} position={[0, 0, s * (d / 2 - 0.25)]} material={MAT.bezel} castShadow />
           ))}
           {/* frente */}
           <mesh position={[0, 0, front + 0.001]}>

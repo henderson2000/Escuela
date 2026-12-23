@@ -32,6 +32,8 @@ export interface CordonParams {
   /** ángulo de avance (°) */
   angulo: number
   escoria: boolean
+  /** cuenta las veces que se tocó "Soldar": cada cambio repite la soldadura desde el principio */
+  pasada?: number
 }
 
 export interface Diagnostico {
@@ -134,7 +136,7 @@ export const UNION_PARTS = [
   { id: 'pieza1', name: 'Pieza 1', desc: 'Una de las chapas a unir.' },
   { id: 'pieza2', name: 'Pieza 2', desc: 'La otra chapa. El TIPO DE UNIÓN es cómo están ubicadas una respecto de la otra.' },
   { id: 'cordon', name: 'Cordón', desc: 'Donde se deposita la soldadura: en la junta (a tope) o en el vértice (en ángulo, en T, solapada).' },
-  { id: 'piso', name: 'Referencia (piso)', desc: 'La POSICIÓN es cómo está la unión respecto del piso: plana, horizontal, vertical o sobre cabeza.' },
+  { id: 'piso', name: 'Piso y posicionador', desc: 'El posicionador sostiene las piezas. La POSICIÓN es cómo está la unión respecto del piso: plana, horizontal, vertical o sobre cabeza.' },
 ]
 
 export function designacion({ union, posicion }: UnionParams) {

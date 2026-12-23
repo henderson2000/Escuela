@@ -168,6 +168,7 @@ export function drawPlate(ctx: CanvasRenderingContext2D, W: number, H: number, o
  * Las ondas (escamas) tienen forma de media luna con la panza hacia el avance, como las de un cordón real.
  * Las coordenadas de textura van: u a lo largo (0 → 1), v de un borde al otro.
  */
+export const BEAD_NZ = 22
 export function beadGeometry({
   len,
   width,
@@ -192,8 +193,8 @@ export function beadGeometry({
   /** corrimiento de las ondas (para empalmar tramos) */
   phase0?: number
 }) {
-  const NX = Math.min(900, Math.max(80, Math.round((len / pitch) * 7)))
-  const NZ = 20
+  const NX = Math.min(900, Math.max(80, Math.round((len / pitch) * 10)))
+  const NZ = BEAD_NZ
   const pos: number[] = []
   const uv: number[] = []
   const idx: number[] = []
@@ -214,11 +215,15 @@ export function beadGeometry({
     for (let j = 0; j <= NZ; j++) {
       const s = -1 + (2 * j) / NZ
       const prof = Math.pow(Math.max(0, 1 - s * s), 0.55)
-      // escamas: la panza de la media luna mira hacia adelante (+x)
-      const ph = (x + phase0 + 0.55 * hw * s * s) / pitch
-      const saw = ph - Math.floor(ph)
-      const ripple = Math.pow(saw, 1.6) - 0.4
-      const y = hh * prof * (1 + 0.1 * ripple) - (Math.abs(s) > 0.999 ? height * 0.05 : 0)
+      // escamas: la panza de la media luna mira hacia adelante (+x). Cada una queda apenas distinta
+      const ph = (x + phase0 + 0.8 * hw * s * s) / pitch + Math.sin(q * 5.3) * 0.12
+      const n = Math.floor(ph)
+      const saw = ph - n
+      const azar = Math.sin(n * 12.9898) * 43758.5453
+      const alto = 0.75 + 0.5 * (azar - Math.floor(azar))
+      // sube suave y baja más rápido, sin escalón
+      const ripple = (saw < 0.72 ? ss(0, 0.72, saw) : 1 - ss(0.72, 1, saw)) - 0.5
+      const y = hh * prof * (1 + 0.15 * alto * ripple) - (Math.abs(s) > 0.999 ? height * 0.05 : 0)
       pos.push(x, y, s * hw)
       uv.push(t, (s + 1) / 2)
     }
@@ -236,6 +241,21 @@ export function beadGeometry({
   g.computeVertexNormals()
   return g
 }
+
+/** Color del cordón ya frío: gris acero, con los bordes azulados y pajizos por el calor (v = de borde a borde). */
+export const BEAD_TEX = canvasTex(256, 64, (ctx, w, h) => {
+  const g = ctx.createLinearGradient(0, 0, 0, h)
+  const c = ['#4a5266', '#6d6f86', '#8f8778', '#a5a8ac', '#b3b6ba']
+  c.forEach((k, i) => {
+    g.addColorStop(i * 0.11, k)
+    g.addColorStop(1 - i * 0.11, k)
+  })
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, w, h)
+  blotch(ctx, w, h, 26, 'rgba(48,50,58,0.28)', 22, 6)
+  blotch(ctx, w, h, 16, 'rgba(172,140,92,0.22)', 20, 9)
+  speckle(ctx, w, h, 16, 4)
+}, [6, 1])
 
 /** Gradiente del metal recién solidificado: oscuro → rojo → amarillo en el cráter (u = 1). */
 export const HOT_GRAD = canvasTex(
@@ -273,21 +293,27 @@ if (GLOW) GLOW.wrapS = GLOW.wrapT = THREE.ClampToEdgeWrapping
  * (x0, x1) es el tramo soldado en píxeles y `yc` la línea de la junta.
  */
 export function drawHeatTint(ctx: CanvasRenderingContext2D, x0: number, x1: number, yc: number, halfPx: number) {
+  // de afuera hacia el cordón: pajizo, marrón, violeta, azul y gris, sin cortes entre un color y otro
   const bands: [number, string][] = [
-    [1.0, 'rgba(200,175,120,0.22)'],
-    [0.8, 'rgba(150,100,60,0.3)'],
-    [0.62, 'rgba(105,75,115,0.35)'],
-    [0.46, 'rgba(60,80,135,0.4)'],
-    [0.3, 'rgba(40,40,44,0.6)'],
+    [1, 'rgba(206,172,104,0)'],
+    [0.84, 'rgba(196,170,116,0.32)'],
+    [0.68, 'rgba(140,94,58,0.4)'],
+    [0.55, 'rgba(96,68,96,0.36)'],
+    [0.42, 'rgba(58,74,112,0.42)'],
+    [0.3, 'rgba(72,82,98,0.55)'],
+    [0, 'rgba(38,39,43,0.75)'],
   ]
-  for (const [k, col] of bands) {
-    const hh = halfPx * k
-    for (let x = x0; x < x1; x += 2) {
-      // el ancho de la zona afectada respira un poco, como en una soldadura de verdad
-      const fade = Math.min(1, (x - x0) / (halfPx * 1.2))
-      const wv = hh * (0.95 + 0.05 * Math.sin((x / halfPx) * 0.7)) * fade
-      ctx.fillStyle = col
-      ctx.fillRect(x, yc - wv, 2, wv * 2)
+  for (let x = x0; x < x1; x += 3) {
+    // el ancho de la zona afectada respira un poco, como en una soldadura de verdad
+    const fade = Math.sqrt(Math.min(1, (x - x0 + 2) / (halfPx * 1.2)))
+    const q = x / halfPx
+    const hh = halfPx * fade * (0.93 + 0.05 * Math.sin(q * 1.3) + 0.03 * Math.sin(q * 3.1 + 1))
+    const g = ctx.createLinearGradient(0, yc - hh, 0, yc + hh)
+    for (const [k, col] of bands) {
+      g.addColorStop(0.5 - k / 2, col)
+      if (k) g.addColorStop(0.5 + k / 2, col)
     }
+    ctx.fillStyle = g
+    ctx.fillRect(x, yc - hh, 3, hh * 2)
   }
 }
