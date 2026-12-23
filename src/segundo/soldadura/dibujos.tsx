@@ -179,3 +179,122 @@ export function TiposDeUnion() {
     </Dibujo>
   )
 }
+
+/** Circuito de soldadura: máquina, pinza con electrodo, arco, pieza y pinza de masa. */
+export function CircuitoArco() {
+  return (
+    <Dibujo viewBox="0 0 640 290" label="Circuito de soldadura: la corriente sale de la máquina, pasa por la pinza y el electrodo, salta en el arco y vuelve por la pieza y la pinza de masa" pie="La corriente da toda la vuelta: si la pinza de masa no hace buen contacto, el arco no prende.">
+      {(id) => (
+        <>
+          <rect x={30} y={90} width={150} height={128} rx={10} fill="#1d5fae" stroke="#0d2c55" strokeWidth={2} />
+          <rect x={30} y={90} width={150} height={20} rx={8} fill="#4a8ad6" opacity={0.6} />
+          <path d="M66 90 V74 H144 V90" fill="none" stroke="#1b222c" strokeWidth={9} strokeLinejoin="round" />
+          <rect x={46} y={122} width={56} height={28} rx={4} fill="#0b0f16" />
+          <text x={74} y={141} className="medio" style={{ fill: '#f87171' }}>90 A</text>
+          <circle cx={142} cy={138} r={17} fill="#1b222c" stroke="#8a95a3" strokeWidth={2} />
+          <path d="M142 138 L152 126" stroke="#fff" strokeWidth={3} strokeLinecap="round" />
+          <text x={105} y={244} className="medio">Máquina</text>
+          <path d="M176 178 C250 178 230 40 330 44 L390 58" fill="none" stroke="#07090d" strokeWidth={11} strokeLinecap="round" />
+          <path d="M176 178 C250 178 230 40 330 44 L390 58" fill="none" stroke="#d05a2a" strokeWidth={6} strokeLinecap="round" />
+          <path d="M176 202 C260 206 230 262 330 262 C390 262 330 214 380 208" fill="none" stroke="#07090d" strokeWidth={11} strokeLinecap="round" />
+          <path d="M176 202 C260 206 230 262 330 262 C390 262 330 214 380 208" fill="none" stroke="#4b5563" strokeWidth={6} strokeLinecap="round" />
+          <circle cx={176} cy={178} r={8} fill="#c9a24a" stroke="#1b222c" />
+          <circle cx={176} cy={202} r={8} fill="#c9a24a" stroke="#1b222c" />
+          <rect x={360} y={184} width={250} height={24} rx={3} fill={`url(#${id}chapa)`} />
+          <g transform="translate(388 58) rotate(14)">
+            <rect x={-8} y={-10} width={74} height={20} rx={8} fill="#20262f" stroke="#4b5563" />
+            <path d="M64 -9 H98 V9 H64z" fill="#c9a24a" stroke="#6b4f16" />
+          </g>
+          <circle cx={503} cy={176} r={36} fill={`url(#${id}arco)`} className="late" />
+          <g transform="translate(482 82) rotate(-13)">
+            <rect x={-3} y={-14} width={6} height={18} fill={`url(#${id}aceroH)`} />
+            <rect x={-6} y={0} width={12} height={90} rx={2} fill={`url(#${id}flux)`} />
+          </g>
+          <path d="M366 172 H398 M366 220 H398" stroke="#c9a24a" strokeWidth={9} strokeLinecap="round" />
+          <path d="M368 172 V220" stroke="#8a6a22" strokeWidth={7} />
+          <path className="cota" d="M226 106 L240 84" markerEnd={`url(#${id}f)`} />
+          <path className="cota" d="M260 262 L244 250" markerEnd={`url(#${id}f)`} />
+          <path className="guia" d="M532 172 L556 150" />
+          <text x={410} y={36}>Pinza porta electrodo</text>
+          <text x={510} y={110}>Electrodo</text>
+          <text x={560} y={150}>Arco</text>
+          <text x={560} y={228} className="medio">Pieza</text>
+          <text x={404} y={236}>Pinza de masa</text>
+        </>
+      )}
+    </Dibujo>
+  )
+}
+
+/** El electrodo por dentro: alma, revestimiento, extremo sin revestir y numeración. */
+export function PartesElectrodo() {
+  return (
+    <Dibujo viewBox="0 0 640 180" label="Electrodo revestido con un corte: alma, revestimiento y extremo desnudo para la pinza">
+      {(id) => (
+        <>
+          <defs>
+            <linearGradient id={`${id}rv`} x1={0} y1={0} x2={0} y2={1}>
+              <stop offset={0} stopColor="#d8ccab" />
+              <stop offset={0.3} stopColor="#f3e9cb" />
+              <stop offset={1} stopColor="#867a59" />
+            </linearGradient>
+          </defs>
+          <ellipse cx={320} cy={126} rx={290} ry={6} fill="#000" opacity={0.35} />
+          <rect x={30} y={80} width={580} height={20} rx={2} fill={`url(#${id}acero)`} />
+          <path d="M112 66 H420 L432 76 L424 90 L434 104 L422 114 H112z" fill={`url(#${id}rv)`} />
+          <path d="M424 66 H606 V80 H432z M430 100 H606 V114 H422z" fill="#b7a982" stroke="#7d7153" />
+          <text x={250} y={95} style={{ fill: '#4a4030' }}>E 6013</text>
+          <path className="guia" d="M70 44 V80 M200 44 V68 M500 44 V88 M570 142 V108" />
+          <text x={16} y={36}>Extremo desnudo</text>
+          <text x={200} y={36} className="medio">Revestimiento</text>
+          <text x={500} y={36} className="medio">Alma (en corte)</text>
+          <text x={560} y={158} className="medio">Punta: acá salta el arco</text>
+          <text x={70} y={150} className="medio cota-t">acá va la pinza</text>
+        </>
+      )}
+    </Dibujo>
+  )
+}
+
+/** Soldador con todo el equipo puesto y de qué protege cada parte. */
+export function Proteccion() {
+  return (
+    <Dibujo viewBox="0 0 640 400" label="Persona soldando con máscara, guantes, delantal y zapatos de seguridad" pie="Todo el equipo puesto antes de prender el arco.">
+      {() => (
+        <>
+          <ellipse cx={320} cy={376} rx={120} ry={9} fill="#000" opacity={0.4} />
+          {/* piernas y zapatos */}
+          <path d="M276 236 L270 346 H308 L318 262 L330 346 H368 L364 236z" fill="#27364d" stroke="#141d2b" strokeWidth={2} />
+          <path d="M268 340 H310 V374 H240 Q240 356 268 354z M328 340 H370 Q372 354 398 358 V374 H328z" fill="#5b4634" stroke="#241a12" strokeWidth={2} />
+          <path d="M240 372 H311 M328 372 H398" stroke="#0b0d10" strokeWidth={6} />
+          {/* torso y brazos */}
+          <path d="M282 122 Q320 108 358 122 L368 246 H272z" fill="#35507a" stroke="#182740" strokeWidth={2} />
+          <path d="M286 126 Q246 150 236 206" fill="none" stroke="#2f486e" strokeWidth={30} strokeLinecap="round" />
+          <path d="M354 126 Q394 150 404 206" fill="none" stroke="#2f486e" strokeWidth={30} strokeLinecap="round" />
+          {/* delantal */}
+          <path d="M296 118 L300 150 M344 118 L340 150" stroke="#7a4a1e" strokeWidth={6} />
+          <path d="M298 146 H342 L350 182 Q368 190 368 204 L364 304 H276 L272 204 Q272 190 290 182z" fill="#b87333" stroke="#5f3714" strokeWidth={2} />
+          <path d="M278 208 L282 298 H358 L362 208" fill="none" stroke="#f0d2a0" strokeDasharray="5 4" />
+          {/* guantes */}
+          <path d="M218 190 L256 198 L250 236 L212 228z M422 190 L384 198 L390 236 L428 228z" fill="#a8672b" stroke="#5f3714" strokeWidth={2} />
+          <path d="M213 228 L250 236 Q252 262 236 272 Q214 272 210 252z M427 228 L390 236 Q388 262 404 272 Q426 272 430 252z" fill="#dcae6c" stroke="#7a4a1e" strokeWidth={2} />
+          {/* máscara */}
+          <path d="M282 66 Q280 22 320 20 Q360 22 358 66 Q360 104 336 122 Q320 130 304 122 Q280 104 282 66z" fill="#1c2129" stroke="#59626d" strokeWidth={2} />
+          <path d="M292 44 Q302 28 322 27" fill="none" stroke="#fff" strokeWidth={4} opacity={0.35} strokeLinecap="round" />
+          <rect x={294} y={54} width={52} height={28} rx={4} fill="#1f6b3f" stroke="#8a95a3" strokeWidth={3} />
+          <path d="M300 76 L312 58" stroke="#b7f7cf" strokeWidth={3} opacity={0.6} />
+          {/* rótulos */}
+          <path className="guia" d="M352 62 H440 M228 242 H190 M366 270 H440 M250 362 H190" />
+          <text x={446} y={58}>Máscara con filtro</text>
+          <text x={446} y={75} className="chico">cara y ojos: luz del arco</text>
+          <text x={184} y={238} className="fin">Guantes largos</text>
+          <text x={184} y={255} className="chico fin">calor y chispas</text>
+          <text x={446} y={266}>Delantal de cuero</text>
+          <text x={446} y={283} className="chico">salpicaduras calientes</text>
+          <text x={184} y={358} className="fin">Zapatos de seguridad</text>
+          <text x={184} y={375} className="chico fin">golpes y chispas</text>
+        </>
+      )}
+    </Dibujo>
+  )
+}

@@ -3,7 +3,7 @@ import type { Topic } from '../../data/theory'
 import { Field, Formula, Readout, Segmented, Slider } from '../../components/ui'
 import { SubLink } from '../../lib/nav'
 import { filtroDin, recomendada } from '../../three/models/segundo/Soldadura.data'
-import { AnguloYArco, CordonesIntensidad, CorteArco, TiposDeUnion } from './dibujos'
+import { AnguloYArco, CircuitoArco, CordonesIntensidad, CorteArco, PartesElectrodo, Proteccion, TiposDeUnion } from './dibujos'
 import './s2.css'
 
 const fmt = (n: number, d = 2) => (Number.isFinite(n) ? Number(n.toFixed(d)).toString().replace('.', ',') : '—')
@@ -176,6 +176,7 @@ export const SOLDADURA2_TOPICS: Topic[] = [
           <b>delantal de cuero</b> y <b>zapatos de seguridad</b> que cubran los tobillos. En vertical o sobre cabeza: cofia, polainas y mangas o casaca de
           cuero. Es de uso personal.
         </p>
+        <Proteccion />
         <h4>La vista</h4>
         <p>
           El arco produce luz y calor (que percibimos) y radiaciones <b>invisibles</b>: infrarrojos, ultravioleta y rayos X. Ante la luz intensa los ojos se
@@ -276,6 +277,7 @@ export const SOLDADURA2_TOPICS: Topic[] = [
           gran corriente que calienta la punta del electrodo y la pieza. El revestimiento se funde y produce gases que se <b>ionizan</b> fácilmente; ese gas
           es el camino de la corriente y mantiene el arco al separar un poco el electrodo.
         </p>
+        <CircuitoArco />
         <h4>Pinzas y cables</h4>
         <ul>
           <li>
@@ -319,6 +321,7 @@ export const SOLDADURA2_TOPICS: Topic[] = [
           El <b>alma</b> es una varilla de metal conductor (acero dulce para los aceros al carbono). El <b>revestimiento</b> le da las propiedades a cada tipo
           de electrodo. <SubLink to="/componentes/electrodo">Ver el electrodo en 3D</SubLink>.
         </p>
+        <PartesElectrodo />
         <h4>Para elegir el electrodo se analiza:</h4>
         <ol>
           <li>La naturaleza del metal base.</li>

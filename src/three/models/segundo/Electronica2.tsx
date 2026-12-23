@@ -1349,7 +1349,7 @@ export function FuenteModel({ etapa, carga }: FuenteParams) {
           </mesh>
           <mesh position={[0, 0.75, 0]} rotation={[0, 0, Math.PI / 2]}>
             <cylinderGeometry args={[0.25, 0.25, 1.6, 16]} />
-            <meshPhysicalMaterial color="#ffffff" transmission={0.9} roughness={0.05} thickness={0.2} transparent opacity={0.6} />
+            <meshStandardMaterial color="#e6f0f5" roughness={0.06} metalness={0.1} transparent opacity={0.32} depthWrite={false} />
           </mesh>
           {[-0.85, 0.85].map((x) => (
             <mesh key={x} position={[x, 0.75, 0]} rotation={[0, 0, Math.PI / 2]} material={EM.nickel}>

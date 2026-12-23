@@ -104,7 +104,12 @@ function PicadoDemo() {
   const step = Math.max(3, 34 - Math.log(dientes) * 4.6)
   const lines = (angle: number, cls: string, k = 1) => {
     const out = []
-    for (let x = -120; x < 300; x += step * k) out.push(<line key={`${cls}${x}`} x1={x} y1={0} x2={x + Math.tan(angle) * 90} y2={90} className={cls} />)
+    for (let x = -120; x < 300; x += step * k) {
+      const dx = Math.tan(angle) * 90
+      // surco oscuro y, al lado, el filo del diente que brilla
+      out.push(<line key={`${cls}${x}`} x1={x} y1={0} x2={x + dx} y2={90} className={cls} />)
+      out.push(<line key={`f${cls}${x}`} x1={x + step * 0.22 + 0.8} y1={0} x2={x + dx + step * 0.22 + 0.8} y2={90} className="filo" />)
+    }
     return out
   }
   const grade = dientes < 60 ? 'Basta (gruesa)' : dientes < 250 ? 'Bastarda (entrefina)' : dientes < 600 ? 'Fina' : 'Extrafina'
@@ -121,6 +126,14 @@ function PicadoDemo() {
         ]}
       />
       <svg viewBox="0 0 220 90" className="a1-teeth" role="img" aria-label={`Picado ${picado}`}>
+        <defs>
+          <linearGradient id="a1-lima-cara" x1={0} y1={0} x2={1} y2={1}>
+            <stop offset={0} stopColor="#c9d0d8" />
+            <stop offset={0.45} stopColor="#8c96a2" />
+            <stop offset={0.7} stopColor="#b4bdc7" />
+            <stop offset={1} stopColor="#6d7783" />
+          </linearGradient>
+        </defs>
         <rect width={220} height={90} className="bg" />
         {picado === 'simple' && lines(0.55, 't1')}
         {picado === 'doble' && (

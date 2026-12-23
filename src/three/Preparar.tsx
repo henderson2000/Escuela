@@ -9,11 +9,14 @@ import { useThree } from '@react-three/fiber'
  */
 export function Preparar({ k, children }: { k?: string; children: ReactNode }) {
   const ref = useRef<Group>(null)
+  const clave = k ?? ''
+  const hecho = useRef<string | null>(null)
   const get = useThree((s) => s.get)
-  // se esconde antes del primer cuadro…
+  // se esconde antes del primer cuadro… (una sola vez por modelo: si React vuelve a correr esto porque una parte
+  // se estaba descargando, no hay que esconderlo de nuevo)
   useLayoutEffect(() => {
-    if (ref.current) ref.current.visible = false
-  }, [k])
+    if (ref.current && hecho.current !== clave) ref.current.visible = false
+  }, [clave])
   // …y se compila cuando las luces y los reflejos ya están puestos
   useEffect(() => {
     const g = ref.current
@@ -23,6 +26,7 @@ export function Preparar({ k, children }: { k?: string; children: ReactNode }) {
     const mostrar = () => {
       if (!vivo) return
       vivo = false
+      hecho.current = clave
       g.visible = true
       invalidate(3)
     }
@@ -37,6 +41,6 @@ export function Preparar({ k, children }: { k?: string; children: ReactNode }) {
       window.clearTimeout(t)
       vivo = false
     }
-  }, [k, get])
+  }, [clave, get])
   return <group ref={ref}>{children}</group>
 }

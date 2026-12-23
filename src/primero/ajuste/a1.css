@@ -60,7 +60,7 @@
   fill: #f97316;
 }
 .a1-teeth .bg {
-  fill: #9097a1;
+  fill: url(#a1-lima-cara);
 }
 .a1-teeth .t1 {
   stroke: #3d424a;
@@ -119,4 +119,10 @@
   fill: none;
   stroke: #00000055;
   stroke-width: 1.4;
+}
+
+.a1-teeth .filo {
+  stroke: #f4f7fa;
+  stroke-width: 0.9;
+  opacity: 0.75;
 }
