@@ -71,7 +71,7 @@ function shade(root: THREE.Object3D) {
 }
 
 /** Centra el modelo y lo apoya sobre la plancha. Informa su tamaño para encuadrar la cámara. */
-function Grounded({ children, onBox, k }: { children: ReactNode; onBox: (b: THREE.Box3) => void; k: string }) {
+function Grounded({ children, onBox, k, explode, onExplode }: { children: ReactNode; onBox: (b: THREE.Box3) => void; k: string; explode: number; onExplode: (b: THREE.Box3) => void }) {
   const ref = useRef<THREE.Group>(null)
   const inner = useRef<THREE.Group>(null)
   const frames = useRef(0)
@@ -115,6 +115,27 @@ function Grounded({ children, onBox, k }: { children: ReactNode; onBox: (b: THRE
     if (frames.current > 150) return
     frames.current++
     if (frames.current === 3 || frames.current % 15 === 0) place()
+    invalidate()
+  })
+  // al despiezar, las partes que bajan se hundían en la mesa: se levanta todo el modelo para que se vean
+  const hasta = useRef(0)
+  const antes = useRef(explode)
+  useEffect(() => {
+    if (antes.current === explode) return
+    antes.current = explode
+    hasta.current = performance.now() + 900
+    invalidate()
+  }, [explode, invalidate])
+  useFrame(() => {
+    if (!hasta.current || !ref.current || !inner.current) return
+    ref.current.updateMatrixWorld(true)
+    const b = measure(inner.current)
+    if (!b.isEmpty() && Number.isFinite(b.min.y)) ref.current.position.y -= b.min.y
+    if (performance.now() > hasta.current) {
+      hasta.current = 0
+      ref.current.updateMatrixWorld(true)
+      onExplode(measure(inner.current))
+    }
     invalidate()
   })
   return (
@@ -245,6 +266,7 @@ export function LabScene({ children, modelKey, parts, camera, overlay, onBackgro
     else registry.current.delete(id)
   }).current
   const [first, setFirst] = useStateN()
+  const [fitAt, setFitAt] = useState(-1)
 
   const ctx: PartsState = { explode: 0, labels: false, hidden: {}, selected: null, names: {}, ...parts, register }
 
@@ -278,6 +300,13 @@ export function LabScene({ children, modelKey, parts, camera, overlay, onBackgro
               <PartsContext.Provider value={ctx}>
                 <Grounded
                   k={modelKey}
+                  explode={ctx.explode}
+                  onExplode={(b) => {
+                    // se aleja (o se acerca) lo justo, sin cambiar el ángulo de la cámara
+                    box.current = b
+                    setFitAt(camera.n)
+                    setFirst()
+                  }}
                   onBox={(b) => {
                     box.current = b
                     const r = b.getBoundingSphere(new THREE.Sphere()).radius
@@ -294,7 +323,7 @@ export function LabScene({ children, modelKey, parts, camera, overlay, onBackgro
             <ContactShadows position={[0, 0.003, 0]} opacity={0.5} scale={size * 7} blur={2.2} far={size * 1.2} resolution={1024} />
           </Suspense>
           <OrbitControls makeDefault enableDamping dampingFactor={0.12} minDistance={size * 0.04} maxDistance={size * 12} maxPolarAngle={Math.PI / 2 - 0.03} />
-          <CameraRig request={{ ...camera, n: camera.n * 1000 + first }} box={box} registry={registry} />
+          <CameraRig request={{ ...(fitAt === camera.n ? { view: 'fit' as const } : camera), n: camera.n * 1000 + first }} box={box} registry={registry} />
         </Canvas>
       </ErrorBoundary>
     </div>

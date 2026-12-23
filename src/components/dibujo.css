@@ -19,3 +19,10 @@
 }
 @keyframes dib-late { from { opacity: 0.7; } to { opacity: 1; } }
 @keyframes dib-gota { from { transform: translateY(0); } to { transform: translateY(20px); } }
+
+.dib-pista { display: none; }
+@media (max-width: 600px) {
+  .dib-ancho .dib-marco { overflow-x: auto; border-radius: 12px; }
+  .dib-ancho svg { width: 600px; max-width: none; }
+  .dib-ancho .dib-pista { display: block; text-align: center; font-size: 0.78rem; color: #7dd3fc; margin-top: 6px; }
+}

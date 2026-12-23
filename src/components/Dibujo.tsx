@@ -5,12 +5,17 @@ import './dibujo.css'
 /** Lámina de teoría: dibujo con su pie. `children` recibe un prefijo único para los degradés. */
 export function Dibujo({ viewBox, label, pie, children }: { viewBox: string; label: string; pie?: ReactNode; children: (id: string) => ReactNode }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, '')
+  // los dibujos anchos no se achican de más en el celular: se deslizan de costado, así las letras se leen
+  const ancho = Number(viewBox.split(' ')[2]) > 400
   return (
-    <figure className="dib">
+    <figure className={ancho ? 'dib dib-ancho' : 'dib'}>
+      <div className="dib-marco" tabIndex={ancho ? 0 : undefined}>
       <svg viewBox={viewBox} role="img" aria-label={label}>
         <Degrades id={id} />
         {children(id)}
       </svg>
+      </div>
+      {ancho && <div className="dib-pista">Deslizá el dibujo para verlo entero →</div>}
       {pie && <figcaption>{pie}</figcaption>}
     </figure>
   )
