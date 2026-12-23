@@ -30,7 +30,7 @@ function drawSpangle(ctx: CanvasRenderingContext2D, w: number, h: number) {
       pts.push({
         x: (i + 0.15 + 0.7 * rnd()) * cell,
         y: (j + 0.15 + 0.7 * rnd()) * cell,
-        base: 186 + rnd() * 26,
+        base: 172 + rnd() * 34,
         c: Math.cos(a),
         s: Math.sin(a),
         slope: (0.3 + rnd() * 0.5) * (rnd() < 0.5 ? -1 : 1),
@@ -70,7 +70,7 @@ function drawSpangle(ctx: CanvasRenderingContext2D, w: number, h: number) {
       const across = -bx * best.s + by * best.c;
       let v = best.base + along * best.slope + 5 * Math.sin(across * 0.55 + Math.abs(along) * 0.35);
       const edge = Math.sqrt(b2) - Math.sqrt(b1);
-      if (edge < 1.6) v -= 9 * (1 - edge / 1.6);
+      if (edge < 1.6) v -= 13 * (1 - edge / 1.6);
       const k = (py * w + px) * 4;
       d[k] = Math.max(0, Math.min(255, v - 4));
       d[k + 1] = Math.max(0, Math.min(255, v - 1));
@@ -81,6 +81,24 @@ function drawSpangle(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.putImageData(img, 0, 0);
 }
 
+/** Textura de chapa galvanizada para otras piezas. `rep` = repeticiones según las UV de la pieza. */
+let zinc: THREE.CanvasTexture | null = null;
+export function chapaGalvanizada(rep: [number, number]): THREE.Texture {
+  if (!zinc) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 1024;
+    const ctx = c.getContext("2d");
+    if (ctx) drawSpangle(ctx, 1024, 1024);
+    zinc = new THREE.CanvasTexture(c);
+    zinc.colorSpace = THREE.SRGBColorSpace;
+    zinc.anisotropy = 8;
+  }
+  const t = zinc.clone();
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(...rep);
+  return t;
+}
+
 /** Textura de la chapa: acero inoxidable cepillado (rayas finas en un solo sentido) o galvanizada (flor de zinc). */
 function useSheetTexture(finish: SheetFinish) {
   const tex = useCanvasTexture(
@@ -88,7 +106,7 @@ function useSheetTexture(finish: SheetFinish) {
     1024,
     (ctx, w, h) => {
       if (finish === "galv") return drawSpangle(ctx, w, h);
-      ctx.fillStyle = "#c4c9cf";
+      ctx.fillStyle = "#b4bac1";
       ctx.fillRect(0, 0, w, h);
       let seed = 7;
       const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -167,9 +185,9 @@ function PanelMesh({
     <mesh geometry={geo} castShadow receiveShadow>
       <meshStandardMaterial
         map={map}
-        color="#ffffff"
-        metalness={0.65}
-        roughness={0.4}
+        color="#eef1f4"
+        metalness={0.82}
+        roughness={0.42}
         side={THREE.DoubleSide}
       />
     </mesh>
@@ -194,7 +212,7 @@ function Bend({ u0, u1, angle }: { u0: number; u1: number; angle: number }) {
   if (!geo) return null;
   return (
     <mesh geometry={geo}>
-      <meshStandardMaterial color="#c4c9cf" metalness={0.65} roughness={0.4} side={THREE.DoubleSide} />
+      <meshStandardMaterial color="#a9afb6" metalness={0.82} roughness={0.42} side={THREE.DoubleSide} />
     </mesh>
   );
 }

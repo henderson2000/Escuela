@@ -488,6 +488,38 @@ function Electronica() {
     },
     [4, 4],
   )
+  // tablero de la mesa: listones de madera con su veta
+  const mesa = useTex(
+    1024,
+    1024,
+    (ctx, S) => {
+      const n = 6
+      for (let k = 0; k < n; k++) {
+        const x0 = (k * S) / n
+        const an = S / n
+        ctx.save()
+        ctx.beginPath()
+        ctx.rect(x0, 0, an, S)
+        ctx.clip()
+        const l = 34 + ((k * 7) % 5) * 1.6
+        ctx.fillStyle = `hsl(28,32%,${l}%)`
+        ctx.fillRect(x0, 0, an, S)
+        for (let i = 0; i < 46; i++) {
+          const x = x0 + Math.random() * an
+          ctx.strokeStyle = Math.random() < 0.65 ? `rgba(52,28,10,${0.06 + Math.random() * 0.16})` : `rgba(214,170,116,${0.05 + Math.random() * 0.1})`
+          ctx.lineWidth = 0.8 + Math.random() * 3
+          ctx.beginPath()
+          for (let y = 0; y <= S; y += 32) ctx.lineTo(x + Math.sin((y / S) * Math.PI * 2 + k) * 7, y)
+          ctx.stroke()
+        }
+        ctx.restore()
+        ctx.fillStyle = 'rgba(16,8,3,0.65)'
+        ctx.fillRect(x0, 0, 2.5, S)
+      }
+      noise(ctx, S, S, 8)
+    },
+    [5, 5],
+  )
   return (
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.001, 0]} receiveShadow>
@@ -500,7 +532,7 @@ function Electronica() {
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.32, 0]} receiveShadow>
         <planeGeometry args={[160, 160]} />
-        <meshStandardMaterial color="#6d5a45" roughness={0.8} />
+        <meshStandardMaterial map={mesa} color="#b9aca0" roughness={0.7} />
       </mesh>
     </group>
   )

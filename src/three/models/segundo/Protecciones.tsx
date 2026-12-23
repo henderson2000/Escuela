@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
-import { RoundedBox } from '@react-three/drei'
+import { Caja } from '../../Caja'
 import { Part } from '../../Part'
 import { latheGeometry, useCanvasTexture } from '../../helpers'
 import { useKeepRendering } from '../../keepRendering'
@@ -58,7 +58,7 @@ function Housing({ width, corte, face }: { width: number; corte: boolean; face?:
     rim.holes.push(new THREE.Path(INNER.map(([x, y]) => new THREE.Vector2(x, y))))
     return {
       back: new THREE.ExtrudeGeometry(shapeOf(OUTER), { depth: 0.12, bevelEnabled: false }),
-      rim: new THREE.ExtrudeGeometry(rim, { depth: width, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2 }),
+      rim: new THREE.ExtrudeGeometry(rim, { depth: width, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 4 }),
       cover: new THREE.ExtrudeGeometry(shapeOf(OUTER), { depth: 0.04, bevelEnabled: false }),
     }
   }, [width])
@@ -138,9 +138,9 @@ function Toggle({ up, color = '#26282c' }: { up: boolean; color?: string }) {
       <mesh position={[0.25, 0, 0]} rotation={[Math.PI / 2, 0, 0]} material={EM.housingIn}>
         <cylinderGeometry args={[0.3, 0.3, 1.0, 20]} />
       </mesh>
-      <RoundedBox args={[1.35, 0.42, 0.95]} radius={0.12} smoothness={3} position={[1.05, 0, 0]} castShadow>
+      <Caja args={[1.35, 0.42, 0.95]} radius={0.12} smoothness={3} position={[1.05, 0, 0]} castShadow>
         <meshStandardMaterial color={color} roughness={0.4} />
-      </RoundedBox>
+      </Caja>
     </group>
   )
 }
@@ -407,9 +407,9 @@ export function DiferencialModel({ fuga, sensibilidad }: DiferencialParams) {
       </Part>
       <Part id="rele" offset={[2, -1, 1]} labelAt={[0.3, -2.3, 0.6]}>
         <group position={[0.1, -1.7, 0]}>
-          <RoundedBox args={[0.9, 0.8, 0.9]} radius={0.08} smoothness={2}>
+          <Caja args={[0.9, 0.8, 0.9]} radius={0.08} smoothness={2}>
             <meshStandardMaterial color="#1e3a8a" roughness={0.5} />
-          </RoundedBox>
+          </Caja>
           <mesh position={[0, 0.55 + (tripped ? 0.25 : 0), 0]}>
             <cylinderGeometry args={[0.1, 0.1, 0.4, 10]} />
             <meshStandardMaterial {...metalMat} />
@@ -582,12 +582,12 @@ export function MultimetroModel(p: MultimetroParams) {
       <group position={[MX, 7.6 * S * Math.cos(tilt) + 0.1, 0]} rotation={[tilt, 0, 0]}>
         <group scale={S}>
           <Part id="cuerpo" offset={[0, 0, -2.5]} labelAt={[-4.5, -5, 1]}>
-            <RoundedBox args={[7.6, 15.2, 3.6]} radius={0.9} smoothness={4} castShadow receiveShadow>
+            <Caja args={[7.6, 15.2, 3.6]} radius={0.9} smoothness={4} castShadow receiveShadow>
               <meshStandardMaterial color="#f2b705" roughness={0.85} />
-            </RoundedBox>
-            <RoundedBox args={[6.4, 13.6, 0.4]} radius={0.3} smoothness={3} position={[0, 0, 1.75]}>
+            </Caja>
+            <Caja args={[6.4, 13.6, 0.4]} radius={0.3} smoothness={3} position={[0, 0, 1.75]}>
               <meshStandardMaterial map={plate} roughness={0.55} />
-            </RoundedBox>
+            </Caja>
             {/* pie para dejarlo inclinado */}
             <mesh position={[0, -2, -2.1]} rotation={[0.55, 0, 0]}>
               <boxGeometry args={[4.8, 9, 0.3]} />
@@ -595,15 +595,15 @@ export function MultimetroModel(p: MultimetroParams) {
             </mesh>
             {/* botones HOLD y luz */}
             {[-1.6, 1.6].map((x, i) => (
-              <RoundedBox key={x} args={[1.6, 0.7, 0.35]} radius={0.15} smoothness={2} position={[x, 2.2, 2.05]}>
+              <Caja key={x} args={[1.6, 0.7, 0.35]} radius={0.15} smoothness={2} position={[x, 2.2, 2.05]}>
                 <meshStandardMaterial color={i ? '#f2b705' : '#3b82f6'} roughness={0.5} />
-              </RoundedBox>
+              </Caja>
             ))}
           </Part>
           <Part id="display" offset={[0, 1, 1.5]} labelAt={[0, 7.5, 2]}>
-            <RoundedBox args={[5.6, 2.9, 0.2]} radius={0.15} smoothness={2} position={[0, 4.9, 1.98]}>
+            <Caja args={[5.6, 2.9, 0.2]} radius={0.15} smoothness={2} position={[0, 4.9, 1.98]}>
               <meshStandardMaterial color="#111214" roughness={0.3} />
-            </RoundedBox>
+            </Caja>
             <mesh position={[0, 4.9, 2.09]}>
               <planeGeometry args={[5.0, 2.3]} />
               <meshStandardMaterial map={disp} roughness={0.25} />
@@ -616,9 +616,9 @@ export function MultimetroModel(p: MultimetroParams) {
                 <meshStandardMaterial color="#1b1c1f" roughness={0.45} />
               </mesh>
               {/* aleta para agarrarla y puntero */}
-              <RoundedBox args={[0.9, 3.4, 0.5]} radius={0.2} smoothness={3} position={[0, 0, 0.5]}>
+              <Caja args={[0.9, 3.4, 0.5]} radius={0.2} smoothness={3} position={[0, 0, 0.5]}>
                 <meshStandardMaterial color="#26282c" roughness={0.45} />
-              </RoundedBox>
+              </Caja>
               <mesh position={[0, 1.35, 0.76]}>
                 <boxGeometry args={[0.18, 0.6, 0.02]} />
                 <meshStandardMaterial color="#f8fafc" />

@@ -42,9 +42,9 @@ const FIBRA = canvasTex(512, 512, (ctx, w, h) => {
 const CANTO = canvasTex(256, 64, (ctx, w, h) => {
   ctx.fillStyle = '#a39763'
   ctx.fillRect(0, 0, w, h)
-  for (let y = 0; y < h; y += 6) {
-    ctx.fillStyle = y % 12 ? 'rgba(236,228,180,0.3)' : 'rgba(70,62,28,0.3)'
-    ctx.fillRect(0, y, w, 3)
+  for (let y = 0; y < h; y += 4) {
+    ctx.fillStyle = y % 8 ? 'rgba(236,228,180,0.14)' : 'rgba(70,62,28,0.16)'
+    ctx.fillRect(0, y, w, 2)
   }
   speckle(ctx, w, h, 40, 5)
 })

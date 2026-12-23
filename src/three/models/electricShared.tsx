@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import * as THREE from 'three'
 import { RoundedBox } from '@react-three/drei'
 import { latheGeometry } from '../helpers'
-import { canvasTex, rng } from './segundo/soldaduraShared'
+import { POWDER_N, canvasTex, rng } from './segundo/soldaduraShared'
 
 /* ------------------------------------------------------------------ */
 /* Piezas eléctricas compartidas (Electricidad 1ro y 2do): lámpara      */
@@ -13,8 +13,8 @@ import { canvasTex, rng } from './segundo/soldaduraShared'
 const std = (p: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(p)
 
 export const EM = {
-  housing: std({ color: '#efeeea', roughness: 0.48, metalness: 0 }),
-  housingIn: std({ color: '#dcdad4', roughness: 0.6 }),
+  housing: std({ color: '#dcdad3', roughness: 0.5, metalness: 0, normalMap: POWDER_N, normalScale: new THREE.Vector2(0.18, 0.18) }),
+  housingIn: std({ color: '#c6c4bc', roughness: 0.65 }),
   toggle: std({ color: '#26282c', roughness: 0.4 }),
   toggleBlue: std({ color: '#1d4ed8', roughness: 0.4 }),
   brass: std({ color: '#c9a15a', metalness: 1, roughness: 0.3 }),

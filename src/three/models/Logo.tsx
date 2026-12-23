@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
-import { RoundedBox } from '@react-three/drei'
+import { Caja } from '../Caja'
+import { POWDER_N } from './segundo/soldaduraShared'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { Part, type Vec3 } from '../Part'
 import { Screw, Wire, latheGeometry, metal, tinned, useCanvasTexture } from '../helpers'
@@ -15,7 +16,8 @@ export type { LogoProgram } from './Logo.data'
 /* ================================================================== */
 
 /** Gris claro de los equipos modulares para riel DIN (≈ RAL 7035). */
-const RAL7035 = '#c9ccc7'
+const RAL7035 = '#bfc2bd'
+const GRANO = new THREE.Vector2(0.16, 0.16)
 
 /** Tornillo de borne mirando hacia el frente (+z). */
 function FrontScrew({ position, r = 0.17 }: { position: Vec3; r?: number }) {
@@ -35,6 +37,25 @@ function useBoxes(list: { p: Vec3; s: Vec3 }[], deps: unknown[]) {
     return merged
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps)
+}
+
+/** Detalles de una carcasa modular: ranuras de ventilación arriba y abajo, y estrías de agarre en los costados. */
+function Ranuras({ w, h, z0, z1 }: { w: number; h: number; z0: number; z1: number }) {
+  const d = z1 - z0
+  const g = useBoxes(
+    [
+      ...[-1, 1].flatMap((sy) => Array.from({ length: 7 }, (_, i) => ({ p: [w * (-0.33 + i * 0.11), sy * (h / 2 - 0.004), z0 + d * 0.4] as Vec3, s: [w * 0.045, 0.02, d * 0.42] as Vec3 }))),
+      ...[-1, 1].flatMap((sx) => Array.from({ length: 6 }, (_, i) => ({ p: [sx * (w / 2 - 0.004), h * (0.12 - i * 0.045), z0 + d * 0.5] as Vec3, s: [0.02, h * 0.014, d * 0.5] as Vec3 }))),
+      // unión de las dos mitades de la carcasa
+      ...[-1, 1].map((sx) => ({ p: [sx * (w / 2 - 0.005), 0, z0 + d * 0.86] as Vec3, s: [0.018, h * 0.96, 0.035] as Vec3 })),
+    ],
+    [w, h, z0, z1],
+  )
+  return (
+    <mesh geometry={g}>
+      <meshStandardMaterial color="#4b4e4c" roughness={0.9} />
+    </mesh>
+  )
 }
 
 /** Resorte helicoidal a lo largo de +z con largo 1 (se estira o comprime con scale.z). */
@@ -286,13 +307,13 @@ function DinBack({ w, h, zb, color }: { w: number; h: number; zb: number; color:
   const sideW = w / 2 - LATCH_W / 2 - 0.04
   return (
     <>
-      <RoundedBox args={[w, band, d]} radius={0.06} smoothness={2} position={[0, DIN_Y + band / 2, zb + d / 2]} castShadow>
+      <Caja args={[w, band, d]} radius={0.06} smoothness={2} position={[0, DIN_Y + band / 2, zb + d / 2]} castShadow>
         <meshStandardMaterial color={color} roughness={0.6} />
-      </RoundedBox>
+      </Caja>
       {[-1, 1].map((sx) => (
-        <RoundedBox key={sx} args={[sideW, band, d]} radius={0.06} smoothness={2} position={[sx * (w / 2 - sideW / 2), -DIN_Y - band / 2, zb + d / 2]} castShadow>
+        <Caja key={sx} args={[sideW, band, d]} radius={0.06} smoothness={2} position={[sx * (w / 2 - sideW / 2), -DIN_Y - band / 2, zb + d / 2]} castShadow>
           <meshStandardMaterial color={color} roughness={0.6} />
-        </RoundedBox>
+        </Caja>
       ))}
       {/* gancho fijo: labio que tapa el borde del ala superior del riel */}
       <mesh position={[0, DIN_Y - 0.12, zb + 0.025]}>
@@ -503,9 +524,9 @@ function KeyCap({ position, label, w = 0.52 }: { position: [number, number]; lab
   )
   return (
     <group position={[position[0], position[1], LF]}>
-      <RoundedBox args={[w, 0.52, 0.2]} radius={0.06} smoothness={3} position={[0, 0, 0.04]}>
+      <Caja args={[w, 0.52, 0.2]} radius={0.06} smoothness={3} position={[0, 0, 0.04]}>
         <meshStandardMaterial color="#596067" roughness={0.55} />
-      </RoundedBox>
+      </Caja>
       <mesh position={[0, 0, 0.141]}>
         <planeGeometry args={[w - 0.1, 0.42]} />
         <meshStandardMaterial map={tex} roughness={0.55} />
@@ -652,18 +673,18 @@ function LogoHousing() {
   return (
     <>
       {/* cuerpo trasero (ancho completo) y parte central que sobresale */}
-      <RoundedBox args={[LW, LH, LS - LB - DIN_D]} radius={0.1} smoothness={3} position={[0, 0, (LB + DIN_D + LS) / 2]} castShadow>
-        <meshStandardMaterial color={RAL7035} roughness={0.6} />
-      </RoundedBox>
+      <Caja args={[LW, LH, LS - LB - DIN_D]} radius={0.1} smoothness={3} position={[0, 0, (LB + DIN_D + LS) / 2]} castShadow>
+        <meshStandardMaterial color={RAL7035} roughness={0.55} normalMap={POWDER_N} normalScale={GRANO} />
+      </Caja>
       {/* espalda: canal del riel DIN con el gancho fijo arriba y la guía de la corredera abajo */}
       <DinBack w={LW} h={LH} zb={LB} color={RAL7035} />
       <mesh position={[0, (DIN_Y + LH / 2) / 2, LB - 0.002]} rotation={[0, Math.PI, 0]}>
         <planeGeometry args={[LW - 0.3, LH / 2 - DIN_Y - 0.3]} />
         <meshStandardMaterial map={backTex} transparent depthWrite={false} roughness={0.6} />
       </mesh>
-      <RoundedBox args={[LW, 2 * LC, LF - LS + 0.3]} radius={0.12} smoothness={3} position={[0, 0, (LS - 0.3 + LF) / 2]} castShadow>
+      <Caja args={[LW, 2 * LC, LF - LS + 0.3]} radius={0.12} smoothness={3} position={[0, 0, (LS - 0.3 + LF) / 2]} castShadow>
         <meshStandardMaterial color="#d0d3cf" roughness={0.55} />
-      </RoundedBox>
+      </Caja>
       <mesh position={[0, 0, LF + 0.001]}>
         <planeGeometry args={[LW - 0.12, 2 * LC - 0.12]} />
         <meshStandardMaterial map={face} roughness={0.55} />
@@ -736,9 +757,9 @@ function TerminalBlock({ xs, top }: { xs: number[]; top: boolean }) {
 function Relay({ x, label }: { x: number; label: THREE.Texture }) {
   return (
     <group position={[x, -1.35, -2.27 + 0.75]}>
-      <RoundedBox args={[1.28, 2.3, 1.5]} radius={0.05} smoothness={2} castShadow>
+      <Caja args={[1.28, 2.3, 1.5]} radius={0.05} smoothness={2} castShadow>
         <meshStandardMaterial color="#1f4d8f" roughness={0.45} />
-      </RoundedBox>
+      </Caja>
       <mesh position={[0, 0, 0.752]}>
         <planeGeometry args={[1.18, 2.2]} />
         <meshStandardMaterial map={label} roughness={0.45} />
@@ -932,9 +953,9 @@ function MicroSd() {
   return (
     <group position={[SD[0], SD[1], LF]}>
       {/* tapa articulada de la ranura */}
-      <RoundedBox args={[1.4, 0.5, 0.06]} radius={0.025} smoothness={2} position={[0, 0, 0.02]}>
+      <Caja args={[1.4, 0.5, 0.06]} radius={0.025} smoothness={2} position={[0, 0, 0.02]}>
         <meshStandardMaterial color="#9aa0a3" roughness={0.5} />
-      </RoundedBox>
+      </Caja>
       <mesh position={[0, -0.12, 0.052]}>
         <boxGeometry args={[0.6, 0.06, 0.02]} />
         <meshStandardMaterial color="#6d7376" />
@@ -1025,9 +1046,9 @@ function TestBoard({ inputs, outputs }: { inputs: boolean[]; outputs: boolean[] 
   )
   return (
     <>
-      <RoundedBox args={[BOARD_W, 9, 2.6]} radius={0.15} smoothness={3} position={[BX, 0, LB + 1.3]} castShadow>
+      <Caja args={[BOARD_W, 9, 2.6]} radius={0.15} smoothness={3} position={[BX, 0, LB + 1.3]} castShadow>
         <meshStandardMaterial color="#bfc3bf" roughness={0.5} />
-      </RoundedBox>
+      </Caja>
       <mesh position={[BX, 0, LB + 2.601]}>
         <planeGeometry args={[BOARD_W - 0.2, 8.8]} />
         <meshStandardMaterial map={tex} roughness={0.5} />
@@ -1484,15 +1505,16 @@ function ContactorHousing() {
   const recess = useMemo(() => new THREE.RingGeometry(0.2, 0.27, 24), [])
   return (
     <>
-      <RoundedBox args={[CW, CH, CSZ - CB - DIN_D]} radius={0.1} smoothness={3} position={[0, 0, (CB + DIN_D + CSZ) / 2]} castShadow>
+      <Caja args={[CW, CH, CSZ - CB - DIN_D]} radius={0.1} smoothness={3} position={[0, 0, (CB + DIN_D + CSZ) / 2]} castShadow>
         <meshStandardMaterial color="#a9adaa" roughness={0.6} />
-      </RoundedBox>
+      </Caja>
+      <Ranuras w={CW} h={CH} z0={CB + DIN_D} z1={CSZ} />
       {/* espalda: canal del riel, gancho fijo arriba y corredera de traba abajo */}
       <DinBack w={CW} h={CH} zb={CB} color="#a9adaa" />
       <DinLatch h={CH} zb={CB} color="#9fa3a0" />
-      <RoundedBox args={[CW, 2 * CC, CFZ - CSZ + 0.3]} radius={0.14} smoothness={3} position={[0, 0, (CSZ - 0.3 + CFZ) / 2]} castShadow>
+      <Caja args={[CW, 2 * CC, CFZ - CSZ + 0.3]} radius={0.14} smoothness={3} position={[0, 0, (CSZ - 0.3 + CFZ) / 2]} castShadow>
         <meshStandardMaterial color="#bcbfbb" roughness={0.55} />
-      </RoundedBox>
+      </Caja>
       <mesh position={[0, 0, CFZ + 0.001]}>
         <planeGeometry args={[CW - 0.14, 2 * CC - 0.14]} />
         <meshStandardMaterial map={face} roughness={0.55} />
@@ -1573,9 +1595,9 @@ export function ContactorModel({ energized }: { energized: boolean }) {
         ))}
       </Part>
       <Part id="bobina" offset={[0, -0.2, 0]} labelAt={[0, 1.9, -2.2]}>
-        <RoundedBox args={[1.76, 2.5, 1.1]} radius={0.12} smoothness={3} position={[0, 0, -2.25]}>
+        <Caja args={[1.76, 2.5, 1.1]} radius={0.12} smoothness={3} position={[0, 0, -2.25]}>
           <meshStandardMaterial ref={coilMat} color="#b8662e" emissive="#ff6a10" emissiveIntensity={0} metalness={0.7} roughness={0.38} />
-        </RoundedBox>
+        </Caja>
         {[-2.85, -1.65].map((z) => (
           <mesh key={z} position={[0, 0, z]}>
             <boxGeometry args={[1.76, 2.75, 0.08]} />
@@ -2046,9 +2068,9 @@ function ContactBlock({ kind, pressed, ledColor = '#fff', ledOn = false }: { kin
 function Collar() {
   return (
     <group>
-      <RoundedBox args={[2.9, 2.9, 0.5]} radius={0.22} smoothness={3} position={[0, 0, -PANEL_T - 0.25]}>
+      <Caja args={[2.9, 2.9, 0.5]} radius={0.22} smoothness={3} position={[0, 0, -PANEL_T - 0.25]}>
         <meshStandardMaterial color="#26292c" roughness={0.55} />
-      </RoundedBox>
+      </Caja>
       <mesh position={[0, 0, -PANEL_T + 0.05]} rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[1.08, 1.08, 0.5, 32]} />
         <meshStandardMaterial color="#2e3236" roughness={0.5} />
@@ -2245,15 +2267,16 @@ function BreakerHousing() {
   const recess = useMemo(() => new THREE.RingGeometry(0.22, 0.29, 24), [])
   return (
     <>
-      <RoundedBox args={[GW, GH, GS - GB - DIN_D]} radius={0.1} smoothness={3} position={[0, 0, (GB + DIN_D + GS) / 2]} castShadow>
+      <Caja args={[GW, GH, GS - GB - DIN_D]} radius={0.1} smoothness={3} position={[0, 0, (GB + DIN_D + GS) / 2]} castShadow>
         <meshStandardMaterial color="#a9adaa" roughness={0.6} />
-      </RoundedBox>
+      </Caja>
+      <Ranuras w={GW} h={GH} z0={GB + DIN_D} z1={GS} />
       {/* espalda: canal del riel, gancho fijo arriba y corredera de traba abajo */}
       <DinBack w={GW} h={GH} zb={GB} color="#a9adaa" />
       <DinLatch h={GH} zb={GB} color="#9fa3a0" />
-      <RoundedBox args={[GW, 2 * GC, GF - GS + 0.3]} radius={0.14} smoothness={3} position={[0, 0, (GS - 0.3 + GF) / 2]} castShadow>
+      <Caja args={[GW, 2 * GC, GF - GS + 0.3]} radius={0.14} smoothness={3} position={[0, 0, (GS - 0.3 + GF) / 2]} castShadow>
         <meshStandardMaterial color="#bcbfbb" roughness={0.55} />
-      </RoundedBox>
+      </Caja>
       <mesh position={[0, 0, GF + 0.001]}>
         <planeGeometry args={[GW - 0.14, 2 * GC - 0.14]} />
         <meshStandardMaterial map={face} roughness={0.55} />
@@ -2345,9 +2368,9 @@ export function MotorBreakerModel({ state, setting, cause }: { state: BreakerSta
             <meshStandardMaterial color="#1b1d20" roughness={0.5} />
           </mesh>
           <group ref={knob} rotation={[0, 0, KNOB_ANGLE.off]}>
-            <RoundedBox args={[2.5, 0.75, 0.7]} radius={0.16} smoothness={3} position={[0, 0, 0.5]} castShadow>
+            <Caja args={[2.5, 0.75, 0.7]} radius={0.16} smoothness={3} position={[0, 0, 0.5]} castShadow>
               <meshStandardMaterial color="#1b1d20" roughness={0.45} />
-            </RoundedBox>
+            </Caja>
             <mesh position={[0, 0, 0.851]}>
               <planeGeometry args={[2.2, 0.55]} />
               <meshStandardMaterial map={knobTex} roughness={0.45} />
@@ -2379,9 +2402,9 @@ export function MotorBreakerModel({ state, setting, cause }: { state: BreakerSta
         </group>
         {/* pulsador de prueba */}
         <group position={[TEST[0], TEST[1], GF]}>
-          <RoundedBox args={[0.6, 0.6, 0.16]} radius={0.06} smoothness={2} position={[0, 0, 0.06]}>
+          <Caja args={[0.6, 0.6, 0.16]} radius={0.06} smoothness={2} position={[0, 0, 0.06]}>
             <meshStandardMaterial color="#5c6268" roughness={0.5} />
-          </RoundedBox>
+          </Caja>
         </group>
       </Part>
       <Part id="mecanismo" offset={[0, 0, 1.6]} labelAt={[1.4, 2.0, 2.2]}>
@@ -2541,14 +2564,14 @@ export function MotorBreakerModel({ state, setting, cause }: { state: BreakerSta
       </Part>
       <Part id="auxiliar" offset={[-3.2, 0, 0.6]} labelAt={[-GW / 2 - 0.5, 3.6, 0]}>
         <group position={[-GW / 2 - 0.47, 0, 0]}>
-          <RoundedBox args={[0.9, 7.2, 5.4 - DIN_D]} radius={0.08} smoothness={2} position={[0, 0, GB + (5.4 + DIN_D) / 2]} castShadow>
+          <Caja args={[0.9, 7.2, 5.4 - DIN_D]} radius={0.08} smoothness={2} position={[0, 0, GB + (5.4 + DIN_D) / 2]} castShadow>
             <meshStandardMaterial color="#a9adaa" roughness={0.6} />
-          </RoundedBox>
+          </Caja>
           {/* la espalda sigue el mismo canal del riel que el guardamotor */}
           {[-1, 1].map((sy) => (
-            <RoundedBox key={sy} args={[0.9, 3.6 - DIN_Y, DIN_D + 0.25]} radius={0.05} smoothness={2} position={[0, sy * (DIN_Y + (3.6 - DIN_Y) / 2), GB + (DIN_D + 0.25) / 2]} castShadow>
+            <Caja key={sy} args={[0.9, 3.6 - DIN_Y, DIN_D + 0.25]} radius={0.05} smoothness={2} position={[0, sy * (DIN_Y + (3.6 - DIN_Y) / 2), GB + (DIN_D + 0.25) / 2]} castShadow>
               <meshStandardMaterial color="#a9adaa" roughness={0.6} />
-            </RoundedBox>
+            </Caja>
           ))}
           {[-1, 1].flatMap((sy) =>
             [-0.2, 0.2].map((dx) => <FrontScrew key={`${sy}${dx}`} position={[dx, sy * 3.1, GB + 5.42]} r={0.14} />),
