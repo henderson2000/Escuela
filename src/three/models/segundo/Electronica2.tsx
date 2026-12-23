@@ -1,11 +1,14 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
-import { RoundedBox } from '@react-three/drei'
 import { Part } from '../../Part'
+import { Caja } from '../../Caja'
+import { USO_R } from '../../acabados'
+import { tube } from '../../sdf'
+import { Humo } from './Arco'
 import { latheGeometry, useCanvasTexture } from '../../helpers'
 import { useKeepRendering } from '../../keepRendering'
-import { canvasTex, normalTex, smoothNoise } from './soldaduraShared'
+import { blotch, canvasTex, normalTex, rng, smoothNoise, speckle } from './soldaduraShared'
 import { CM, Cable, type V3 } from '../compuShared'
 import { EM } from '../electricShared'
 import { COLORS, valueToBands } from '../../../lib/resistor'
@@ -20,13 +23,36 @@ export type { Estano, PuntoParams, Resultado, PcbParams, Etapa } from './Electro
 /* ------------------------------------------------------------------ */
 
 const std = (p: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(p)
-const SOLDER = std({ color: '#dfe3e8', metalness: 1, roughness: 0.16 })
+const SOLDER = std({ color: '#d3d7dc', metalness: 1, roughness: 0.2 })
 const SOLDER_DULL = std({ color: '#9ea4ab', metalness: 0.7, roughness: 0.75, normalMap: normalTex(128, (x, y) => smoothNoise(3, 24)(x, y, 128), 3, [3, 3]) ?? undefined })
-const FR4 = std({ color: '#c9c08a', roughness: 0.55, metalness: 0, transparent: true, opacity: 0.96 })
-const FR4_EDGE = std({ color: '#b7ad74', roughness: 0.7 })
-const COPPER = std({ color: '#d98c5f', metalness: 1, roughness: 0.22 })
-const TIN_LEAD = std({ color: '#cfd3d8', metalness: 1, roughness: 0.25 })
-const FLUX = new THREE.MeshPhysicalMaterial({ color: '#c98a2a', roughness: 0.15, transmission: 0.5, thickness: 0.2, transparent: true, opacity: 0.55, depthWrite: false })
+/** Placa de fibra de vidrio y epoxi: color miel verdoso con la trama tejida. */
+const FIBRA = canvasTex(512, 512, (ctx, w, h) => {
+  ctx.fillStyle = '#a89c62'
+  ctx.fillRect(0, 0, w, h)
+  for (let y = 0; y < h; y += 8)
+    for (let x = 0; x < w; x += 8) {
+      const par = (x / 8 + y / 8) % 2
+      ctx.fillStyle = par ? 'rgba(226,216,160,0.16)' : 'rgba(84,78,38,0.14)'
+      ctx.fillRect(x + (par ? 0 : 1), y + (par ? 1 : 0), par ? 8 : 6, par ? 6 : 8)
+    }
+  blotch(ctx, w, h, 24, 'rgba(92,84,40,0.12)', 120, 4)
+  speckle(ctx, w, h, 10, 2)
+}, [2, 2])
+/** Canto cortado: capas de tela. */
+const CANTO = canvasTex(256, 64, (ctx, w, h) => {
+  ctx.fillStyle = '#a39763'
+  ctx.fillRect(0, 0, w, h)
+  for (let y = 0; y < h; y += 6) {
+    ctx.fillStyle = y % 12 ? 'rgba(236,228,180,0.3)' : 'rgba(70,62,28,0.3)'
+    ctx.fillRect(0, y, w, 3)
+  }
+  speckle(ctx, w, h, 40, 5)
+})
+const FR4 = std({ map: FIBRA, roughness: 0.42 })
+const FR4_EDGE = std({ map: CANTO, roughness: 0.8 })
+const COPPER = std({ color: '#c47a4e', metalness: 1, roughness: 0.4, roughnessMap: USO_R })
+const TIN_LEAD = std({ color: '#c3c7cc', metalness: 1, roughness: 0.34, roughnessMap: USO_R })
+const FLUX = new THREE.MeshPhysicalMaterial({ color: '#8a5312', roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.1, transparent: true, opacity: 0.42, depthWrite: false })
 
 /* ================================================================== resistencia axial */
 
@@ -140,7 +166,7 @@ function Iron({ hot }: { hot: number }) {
       </Part>
       <Part id="mango" offset={[0, 1.6, 0]} labelAt={[12, 1.1, 0]}>
         <mesh geometry={geo.grip} position={[7.4, 0, 0]} castShadow>
-          <meshStandardMaterial color="#1f3b7a" roughness={0.45} />
+          <meshPhysicalMaterial color="#1c3a7c" roughness={0.42} clearcoat={0.3} clearcoatRoughness={0.4} />
         </mesh>
         {[9.6, 10.2, 10.8, 11.4, 12.0].map((x) => (
           <mesh key={x} position={[x, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
@@ -155,21 +181,52 @@ function Iron({ hot }: { hot: number }) {
 
 function SpoolLabel() {
   return useCanvasTexture(
-    256,
-    64,
+    512,
+    512,
     (ctx, w, h) => {
-      ctx.fillStyle = '#f2f2ee'
+      ctx.fillStyle = '#f0f0ea'
       ctx.fillRect(0, 0, w, h)
       ctx.fillStyle = '#1e3a8a'
-      ctx.font = 'bold 24px Arial'
+      ctx.fillRect(0, 0, w, 132)
       ctx.textAlign = 'center'
-      ctx.fillText('Sn60 Pb40 · 1 mm', w / 2, 28)
-      ctx.font = '18px Arial'
-      ctx.fillText('flux 2,2 % · 100 g', w / 2, 52)
+      ctx.fillStyle = '#ffffff'
+      ctx.font = 'bold 62px Arial'
+      ctx.fillText('ESTAÑO', w / 2, 106)
+      ctx.fillStyle = '#1b2433'
+      ctx.font = 'bold 42px Arial'
+      ctx.fillText('Sn60 Pb40', w / 2, 410)
+      ctx.font = '32px Arial'
+      ctx.fillText('1 mm · 100 g', w / 2, 452)
     },
     [],
   )
 }
+
+/** Esponja vegetal: poros de distinto tamaño y la marca oscura de limpiar la punta. */
+const ESPONJA = canvasTex(512, 256, (ctx, w, h) => {
+  ctx.fillStyle = '#d9a824'
+  ctx.fillRect(0, 0, w, h)
+  blotch(ctx, w, h, 20, 'rgba(150,100,10,0.22)', 70, 5)
+  const r = rng(31)
+  for (let i = 0; i < 900; i++) {
+    const x = r() * w
+    const y = r() * h
+    const s = 0.8 + r() * r() * 5
+    ctx.fillStyle = `rgba(104,68,8,${0.3 + r() * 0.4})`
+    ctx.beginPath()
+    ctx.ellipse(x, y, s, s * (0.6 + r() * 0.4), r() * 3, 0, 7)
+    ctx.fill()
+  }
+  ctx.strokeStyle = 'rgba(46,32,14,0.5)'
+  for (let i = 0; i < 9; i++) {
+    ctx.lineWidth = 2 + r() * 5
+    ctx.beginPath()
+    const y = h * (0.3 + r() * 0.4)
+    ctx.moveTo(w * (0.12 + r() * 0.1), y)
+    ctx.lineTo(w * (0.3 + r() * 0.12), y + r() * 16 - 8)
+    ctx.stroke()
+  }
+})
 
 export function SoldadorModel({ encendido, temperatura }: SoldadorParams) {
   const actual = encendido ? temperatura : 25
@@ -223,6 +280,29 @@ export function SoldadorModel({ encendido, temperatura }: SoldadorParams) {
     const v = new THREE.Vector3(x, 0, 0).applyEuler(new THREE.Euler(...ironRot)).add(new THREE.Vector3(...ironPos))
     return [v.x, v.y, v.z]
   }
+  const brazo = useMemo(() => {
+    const e = new THREE.Vector3(1.2, 0.7, 0).applyEuler(new THREE.Euler(0, 0.15, 0.55)).add(new THREE.Vector3(2.4, 3.2, 0.2))
+    return tube([[2.6, 1.3, -1.9], [2.6, 3.2, -1.9], [2.7, 4.5, -1.2], [e.x, e.y, e.z]], 0.13, 40, 10)
+  }, [])
+  // viruta: una sola cinta muy enrulada
+  const viruta = useMemo(() => {
+    const r = rng(8)
+    const pts: V3[] = []
+    for (let i = 0; i < 420; i++) {
+      const a = i * 0.9 + r() * 0.8
+      const b = Math.acos(1 - ((i * 0.618) % 1) * 1.15)
+      const q = 0.72 + r() * 0.34
+      pts.push([Math.sin(b) * Math.cos(a) * q, Math.cos(b) * q * 0.85, Math.sin(b) * Math.sin(a) * q])
+    }
+    return tube(pts, 0.035, 1500, 4)
+  }, [])
+  // estaño bobinado: se ven las vueltas del alambre
+  const bobina = useMemo(() => {
+    const p: [number, number][] = [[0.9, -1.2]]
+    for (let i = 0; i <= 96; i++) p.push([2.26 + Math.abs(Math.sin((i / 96) * Math.PI * 24)) * 0.06, -1.2 + (i / 96) * 2.4])
+    p.push([0.9, 1.2])
+    return new THREE.LatheGeometry(p.map(([x, y]) => new THREE.Vector2(x, y)), 56)
+  }, [])
   const spoolWire = useMemo(() => {
     const pts: THREE.Vector3[] = []
     for (let i = 0; i <= 60; i++) {
@@ -236,7 +316,7 @@ export function SoldadorModel({ encendido, temperatura }: SoldadorParams) {
       {/* ---------------------------------------- estación */}
       <Part id="estacion" offset={[-3, 0, 0]} labelAt={[-7, 9.2, 0]}>
         <group position={[-7, 0, 0]}>
-          <RoundedBox args={[9, 8.2, 12]} radius={0.5} smoothness={3} position={[0, 4.1, 0]} material={CM.chassis} castShadow receiveShadow />
+          <Caja args={[9, 8.2, 12]} radius={0.5} smoothness={3} position={[0, 4.1, 0]} material={CM.chassis} castShadow receiveShadow />
           <mesh position={[0, 4.1, 6.01]}>
             <planeGeometry args={[8.4, 7.6]} />
             <meshStandardMaterial map={panel} roughness={0.5} />
@@ -257,9 +337,9 @@ export function SoldadorModel({ encendido, temperatura }: SoldadorParams) {
             </mesh>
           </group>
           {/* llave de encendido, luz de calentamiento y zócalo del soldador */}
-          <RoundedBox args={[1.1, 0.7, 0.4]} radius={0.12} smoothness={2} position={[-2.9, 1.4, 6.05]}>
+          <Caja args={[1.1, 0.7, 0.4]} radius={0.12} smoothness={2} position={[-2.9, 1.4, 6.05]}>
             <meshStandardMaterial color={encendido ? '#dc2626' : '#3f1212'} emissive="#dc2626" emissiveIntensity={encendido ? 0.6 : 0} roughness={0.4} />
-          </RoundedBox>
+          </Caja>
           <mesh position={[-0.7, 1.4, 6.05]}>
             <circleGeometry args={[0.16, 16]} />
             <meshStandardMaterial color="#000" emissive="#f59e0b" emissiveIntensity={encendido ? 2 : 0} />
@@ -280,16 +360,14 @@ export function SoldadorModel({ encendido, temperatura }: SoldadorParams) {
       {/* ---------------------------------------- soporte con esponja */}
       <Part id="soporte" offset={[0, -1, 2]} labelAt={[SX - 1, 1.6, -3]}>
         <group position={[SX, 0, 0]}>
-          <RoundedBox args={[10, 1.4, 7]} radius={0.35} smoothness={3} position={[0, 0.7, 0]} material={CM.chassis} castShadow receiveShadow />
+          <Caja args={[10, 1.4, 7]} radius={0.35} smoothness={3} position={[0, 0.7, 0]} material={CM.chassis} castShadow receiveShadow />
           {/* bandeja de la esponja */}
           <mesh position={[0.5, 1.45, 1.6]} material={CM.plasticGray}>
             <boxGeometry args={[6, 0.3, 3]} />
           </mesh>
-          {/* columna y espiral */}
-          <mesh position={[-3.5, 2.2, -1.6]} rotation={[0, 0, 0.5]} material={EM.steel}>
-            <cylinderGeometry args={[0.25, 0.3, 2.4, 12]} />
-          </mesh>
         </group>
+        {/* varilla que sube de la base y sigue en el espiral */}
+        <mesh geometry={brazo} material={EM.steel} castShadow />
         <group position={ironPos} rotation={ironRot}>
           <group position={[1.2, 0, 0]}>
             <Spiral r0={0.7} r1={1.25} len={7.5} turns={9} />
@@ -297,20 +375,19 @@ export function SoldadorModel({ encendido, temperatura }: SoldadorParams) {
         </group>
       </Part>
       <Part id="esponja" offset={[0, 1, 2]} labelAt={[SX + 2, 3, 2]}>
-        <RoundedBox args={[5.6, 0.7, 2.6]} radius={0.2} smoothness={2} position={[SX + 0.5, 1.95, 1.6]} castShadow>
-          <meshStandardMaterial color="#f2c230" roughness={0.95} />
-        </RoundedBox>
+        <Caja args={[5.6, 0.7, 2.6]} radius={0.2} smoothness={2} position={[SX + 0.5, 1.95, 1.6]} castShadow>
+          <meshStandardMaterial map={ESPONJA ?? undefined} roughness={0.95} />
+        </Caja>
         <mesh position={[SX + 0.5, 2.31, 1.6]} rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[0.3, 2.2]} />
           <meshStandardMaterial color="#b98a12" roughness={1} />
         </mesh>
         {/* viruta de bronce en su copa */}
         <mesh position={[SX + 3.8, 1.9, -1.8]} material={EM.steel}>
-          <cylinderGeometry args={[1.2, 1.1, 1.2, 24, 1, true]} />
+          <cylinderGeometry args={[1.2, 1.1, 1.2, 40]} />
         </mesh>
-        <mesh position={[SX + 3.8, 2.2, -1.8]}>
-          <sphereGeometry args={[1.05, 14, 10]} />
-          <meshStandardMaterial color="#c9a15a" metalness={0.9} roughness={0.7} wireframe />
+        <mesh position={[SX + 3.8, 2.15, -1.8]} geometry={viruta} castShadow>
+          <meshStandardMaterial color="#c9a15a" metalness={0.95} roughness={0.35} />
         </mesh>
       </Part>
 
@@ -330,12 +407,21 @@ export function SoldadorModel({ encendido, temperatura }: SoldadorParams) {
               <meshStandardMaterial color="#d61f2c" roughness={0.45} />
             </mesh>
           ))}
-          <mesh rotation={[Math.PI / 2, 0, 0]} material={TIN_LEAD}>
-            <cylinderGeometry args={[2.3, 2.3, 2.4, 40]} />
+          <mesh rotation={[Math.PI / 2, 0, 0]} geometry={bobina} material={TIN_LEAD} castShadow />
+          {/* canto redondeado, etiqueta y agujero del eje */}
+          {[-1, 1].map((s) => (
+            <mesh key={s} position={[0, 0, s * 1.3]}>
+              <torusGeometry args={[2.8, 0.11, 10, 56]} />
+              <meshStandardMaterial color="#b81823" roughness={0.45} />
+            </mesh>
+          ))}
+          <mesh position={[0, 0, 1.405]}>
+            <ringGeometry args={[0.75, 2.35, 48]} />
+            <meshStandardMaterial map={spoolLabel} roughness={0.6} />
           </mesh>
           <mesh position={[0, 0, 1.41]}>
-            <planeGeometry args={[3.2, 0.8]} />
-            <meshStandardMaterial map={spoolLabel} />
+            <circleGeometry args={[0.62, 32]} />
+            <meshStandardMaterial color="#141414" roughness={0.9} />
           </mesh>
         </group>
         <mesh geometry={spoolWire} material={TIN_LEAD} />
@@ -374,92 +460,184 @@ function jointProfile(r: Resultado): [number, number][] {
   })
 }
 
+/** Mancha de flux: charquito irregular de resina. */
+function charquito(r: number, seed: number) {
+  const q = rng(seed)
+  const f = [q() * 6, q() * 6, q() * 6]
+  const sh = new THREE.Shape()
+  for (let i = 0; i <= 72; i++) {
+    const a = (i / 72) * Math.PI * 2
+    const k = r * (1 + 0.1 * Math.sin(a * 2 + f[0]) + 0.07 * Math.sin(a * 3 + f[1]) + 0.04 * Math.sin(a * 5 + f[2]))
+    if (i) sh.lineTo(Math.cos(a) * k, Math.sin(a) * k)
+    else sh.moveTo(Math.cos(a) * k, Math.sin(a) * k)
+  }
+  return new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2)
+}
+
+/** Placa quemada: aureola marrón alrededor del pad. */
+const QUEMADO = canvasTex(256, 256, (ctx, w, h) => {
+  const g = ctx.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w / 2)
+  g.addColorStop(0, 'rgba(26,14,6,0.95)')
+  g.addColorStop(0.5, 'rgba(52,28,10,0.8)')
+  g.addColorStop(0.8, 'rgba(92,56,20,0.35)')
+  g.addColorStop(1, 'rgba(92,56,20,0)')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, w, h)
+})
+
+const PITCH = 2.54
+// pads: el de la izquierda es el que se suelda; el de la derecha es el vecino
+const PADS2: V3[] = [
+  [-PITCH / 2, 0, 0],
+  [PITCH / 2, 0, 0],
+]
+const suave = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+}
+
 export function PuntoModel(p: PuntoParams) {
   const d = diagnosticarPunto(p)
-  const joint = useMemo(() => latheGeometry(jointProfile(d.r), 40, 0.05), [d.r])
-  const goodJoint = useMemo(() => latheGeometry(jointProfile('buena'), 40, 0.05), [])
+  // al tocar "Soldar" se ve la maniobra completa; si se mueve un control, se ve el resultado terminado
+  const [soldando, setSoldando] = useState(false)
+  const pasada = p.pasada ?? 0
+  const previa = useRef(pasada)
+  useEffect(() => {
+    if (pasada !== previa.current) setSoldando(pasada > 0)
+    previa.current = pasada
+  }, [pasada])
+  useEffect(() => setSoldando(false), [p.temperatura, p.tiempo, p.estano, p.puntaLimpia])
+
+  const joint = useMemo(() => {
+    const g = latheGeometry(jointProfile(d.r), 48, 0.05)
+    if (d.r === 'fria') {
+      // superficie arrugada: el estaño se enfrió antes de acomodarse
+      const q = g.attributes.position as THREE.BufferAttribute
+      const v = new THREE.Vector3()
+      for (let i = 0; i < q.count; i++) {
+        v.fromBufferAttribute(q, i)
+        const k = 1 + 0.06 * Math.sin(v.x * 9 + v.y * 5) * Math.sin(v.z * 8 - v.y * 7) + 0.03 * Math.sin(v.x * 21 + v.z * 17)
+        q.setXYZ(i, v.x * k, v.y, v.z * k)
+      }
+      g.computeVertexNormals()
+    }
+    return g
+  }, [d.r])
+  const goodJoint = useMemo(() => latheGeometry(jointProfile('buena'), 48, 0.05), [])
+  const flux = useMemo(() => charquito(d.r === 'fria' ? 1.5 : 1.8, 3), [d.r])
+  const flux2 = useMemo(() => charquito(1.6, 11), [])
+  const padGeo = useMemo(() => latheGeometry([[0.42, 0], [1.2, 0], [1.21, 0.03], [1.17, 0.06], [0.42, 0.06]], 56, 0.02), [])
+  const punta = useMemo(() => latheGeometry([[0.01, 0], [0.3, 0.12], [0.42, 0.5], [0.95, 5], [1.15, 9], [1.2, 13]], 32, 0.08).rotateZ(-Math.PI / 2), [])
   const burnt = d.r === 'levantada'
-  const PITCH = 2.54
-  const board = useCanvasTexture(
-    512,
-    384,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#cdbf80'
-      ctx.fillRect(0, 0, w, h)
-      // trama de la fibra de vidrio
-      ctx.strokeStyle = 'rgba(120,110,60,0.12)'
-      for (let i = 0; i < w; i += 6) {
-        ctx.beginPath()
-        ctx.moveTo(i, 0)
-        ctx.lineTo(i, h)
-        ctx.stroke()
-      }
-      if (burnt) {
-        const g = ctx.createRadialGradient(w * 0.42, h / 2, 10, w * 0.42, h / 2, 140)
-        g.addColorStop(0, 'rgba(70,40,10,0.85)')
-        g.addColorStop(1, 'rgba(70,40,10,0)')
-        ctx.fillStyle = g
-        ctx.fillRect(0, 0, w, h)
-      }
-    },
-    [burnt],
-  )
-  // pads: el de la izquierda es el que se suelda; el de la derecha es el vecino
-  const pads: V3[] = [
-    [-PITCH / 2, 0, 0],
-    [PITCH / 2, 0, 0],
-  ]
   const leadTop = d.r === 'exceso' ? 2.4 : 2.0
+
+  const estano = useRef<THREE.Mesh>(null)
+  const puente = useRef<THREE.Mesh>(null)
+  const charco = useRef<THREE.Mesh>(null)
+  const quemado = useRef<THREE.Mesh>(null)
+  const pad0 = useRef<THREE.Group>(null)
+  const soldador = useRef<THREE.Group>(null)
+  const alambre = useRef<THREE.Group>(null)
+  const humo = useRef<THREE.Group>(null)
+  const t = useRef(9)
+  const liquido = useMemo(() => new THREE.MeshStandardMaterial({ color: '#eef1f4', metalness: 1, roughness: 0.05 }), [])
+  useEffect(() => () => liquido.dispose(), [liquido])
+  const final = d.r === 'fria' ? SOLDER_DULL : SOLDER
+
+  // calentar (más o menos, según el tiempo elegido) → estaño → retirar estaño → retirar soldador
+  const cal = 0.8 + p.tiempo * 0.5
+  const T1 = 0.8 + cal
+  const T2 = T1 + (p.estano === 'poco' ? 0.8 : p.estano === 'justo' ? 1.5 : 2.4)
+  const T3 = T2 + 0.6
+  const FIN = T3 + 1.6
+  const pintar = (x: number) => {
+    const k = suave(T1, T2, x)
+    if (estano.current) {
+      estano.current.scale.set(0.35 + 0.65 * k, Math.max(0.001, k), 0.35 + 0.65 * k)
+      estano.current.visible = k > 0
+      estano.current.material = x < T3 + 0.7 ? liquido : final
+    }
+    if (puente.current) puente.current.scale.set(1.6 * suave(T2 - 0.7, T2, x), 0.42 * suave(T2 - 0.7, T2, x), 0.65)
+    const m = suave(T1 - 0.2, T2, x)
+    charco.current?.scale.set(Math.max(0.01, m), 1, Math.max(0.01, m))
+    quemado.current?.scale.set(Math.max(0.01, suave(0.8, T3, x)), 1, Math.max(0.01, suave(0.8, T3, x)))
+    if (pad0.current && burnt) {
+      const l = suave(T2, T3, x)
+      pad0.current.rotation.z = 0.25 * l
+      pad0.current.position.y = 0.33 * l
+    }
+    // el soldador entra y sale por el mismo camino; el estaño viene del lado contrario
+    const lejos = 1 - suave(0, 0.8, x) + suave(T3, FIN, x)
+    soldador.current?.position.set(PADS2[0][0] - 0.62 - lejos * 9, 0.12 + lejos * 9, 0.25 + lejos * 3)
+    const lejosE = 1 - suave(T1 - 0.6, T1, x) + suave(T2, T3, x)
+    alambre.current?.position.set(PADS2[0][0] + 0.42 + lejosE * 3, 0.55 + k * 0.4 + lejosE * 6, 0.3 + lejosE * 5)
+    if (humo.current) humo.current.visible = x > T1 && x < T3 + 0.9
+  }
+  useEffect(() => {
+    t.current = soldando ? 0 : 99
+    pintar(t.current)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [soldando, pasada, d.r, p.tiempo, p.estano])
+  useKeepRendering(soldando)
+  useFrame((_, dt) => {
+    if (!soldando) return
+    t.current += Math.min(dt, 0.05)
+    pintar(t.current)
+    if (t.current > FIN + 0.4) setSoldando(false)
+  })
+
   return (
     <group scale={1.2}>
       <Part id="placa" offset={[0, -2.5, 0]} labelAt={[-4.5, 0.2, 3]}>
-        <mesh position={[0, -0.8, 0]} castShadow receiveShadow>
+        <mesh position={[0, -0.8, 0]} material={[FR4_EDGE, FR4_EDGE, FR4, FR4, FR4_EDGE, FR4_EDGE]} castShadow receiveShadow>
           <boxGeometry args={[12, 1.6, 8]} />
-          <meshStandardMaterial map={board} roughness={0.6} />
         </mesh>
-      </Part>
-      <Part id="pad" offset={[0, 0.6, 0]} labelAt={[pads[1][0] + 0.4, 0.4, 1.6]}>
-        {pads.map((q, i) => (
-          <group key={i} position={q} rotation={burnt && i === 0 ? [0, 0, 0.25] : [0, 0, 0]}>
-            <mesh position={[0, burnt && i === 0 ? 0.35 : 0.02, 0]} material={COPPER}>
-              <cylinderGeometry args={[1.2, 1.2, 0.05, 40]} />
-            </mesh>
-          </group>
-        ))}
-        {/* pistas que salen de cada pad */}
-        {pads.map((q, i) => (
-          <mesh key={i} position={[q[0], 0.02, i ? 2.4 : -2.4]} material={COPPER}>
-            <boxGeometry args={[0.6, 0.05, 3.2]} />
-          </mesh>
-        ))}
-      </Part>
-      <Part id="pata" offset={[0, 1.2, 0]} labelAt={[pads[0][0] - 0.2, leadTop + 0.5, 0]}>
-        {pads.map((q, i) => (
-          <mesh key={i} position={[q[0], leadTop / 2 - 1.2, 0]} material={TIN_LEAD}>
-            <cylinderGeometry args={[0.3, 0.3, leadTop + 2.4, 12]} />
-          </mesh>
-        ))}
-        {/* corte en bisel del alicate */}
-        {pads.map((q, i) => (
-          <mesh key={`c${i}`} position={[q[0], leadTop, 0]} rotation={[0, 0, 0.5]} material={TIN_LEAD}>
-            <cylinderGeometry args={[0.3, 0.3, 0.05, 12]} />
-          </mesh>
-        ))}
-      </Part>
-      <Part id="estano" offset={[0, 2.2, 0]} labelAt={[pads[0][0] - 1.4, 1.6, 0]}>
-        <mesh geometry={joint} position={[pads[0][0], burnt ? 0.36 : 0.05, 0]} material={d.r === 'fria' ? SOLDER_DULL : SOLDER} castShadow />
-        {/* el vecino ya estaba bien soldado */}
-        <mesh geometry={goodJoint} position={[pads[1][0], 0.05, 0]} material={SOLDER} castShadow />
-        {d.r === 'puente' && (
-          <mesh position={[0, 0.35, 0]} scale={[1.6, 0.42, 0.65]} material={SOLDER}>
-            <sphereGeometry args={[1, 24, 14]} />
+        {burnt && (
+          <mesh ref={quemado} position={[PADS2[0][0], 0.008, 0]}>
+            <primitive object={PLANO_QUEMADO} attach="geometry" />
+            <meshStandardMaterial map={QUEMADO ?? undefined} transparent depthWrite={false} roughness={0.9} />
           </mesh>
         )}
       </Part>
-      <Part id="flux" offset={[0, 0.8, 1.5]} labelAt={[pads[0][0] + 0.2, 0.3, 1.9]}>
-        <mesh position={[pads[0][0], 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]} material={FLUX}>
-          <ringGeometry args={[1.25, d.r === 'fria' ? 1.5 : 1.85, 40]} />
-        </mesh>
+      <Part id="pad" offset={[0, 0.6, 0]} labelAt={[PADS2[1][0] + 0.4, 0.4, 1.6]}>
+        {PADS2.map((q, i) => (
+          <group key={i} position={q}>
+            <group ref={i ? undefined : pad0}>
+              <mesh geometry={padGeo} material={COPPER} castShadow receiveShadow />
+            </group>
+          </group>
+        ))}
+        {/* pistas que salen de cada pad */}
+        {PADS2.map((q, i) => (
+          <Caja key={i} args={[0.6, 0.06, 3.2]} radius={0.02} position={[q[0], 0.028, i ? 2.4 : -2.4]} material={COPPER} receiveShadow />
+        ))}
+      </Part>
+      <Part id="pata" offset={[0, 1.2, 0]} labelAt={[PADS2[0][0] - 0.2, leadTop + 0.5, 0]}>
+        {PADS2.map((q, i) => (
+          <mesh key={i} position={[q[0], leadTop / 2 - 1.2, 0]} material={TIN_LEAD} castShadow>
+            <cylinderGeometry args={[0.3, 0.3, leadTop + 2.4, 24]} />
+          </mesh>
+        ))}
+        {/* punta marcada por el alicate */}
+        {PADS2.map((q, i) => (
+          <mesh key={`c${i}`} position={[q[0], leadTop, 0]} rotation={[0, i * 1.1, 0]} material={TIN_LEAD}>
+            <cylinderGeometry args={[0.06, 0.3, 0.16, 4]} />
+          </mesh>
+        ))}
+      </Part>
+      <Part id="estano" offset={[0, 2.2, 0]} labelAt={[PADS2[0][0] - 1.4, 1.6, 0]}>
+        <mesh ref={estano} geometry={joint} position={[PADS2[0][0], burnt ? 0.36 : 0.05, 0]} material={final} castShadow />
+        {/* el vecino ya estaba bien soldado */}
+        <mesh geometry={goodJoint} position={[PADS2[1][0], 0.05, 0]} material={SOLDER} castShadow />
+        {d.r === 'puente' && (
+          <mesh ref={puente} position={[0, 0.35, 0]} scale={[1.6, 0.42, 0.65]} material={SOLDER}>
+            <sphereGeometry args={[1, 32, 20]} />
+          </mesh>
+        )}
+      </Part>
+      <Part id="flux" offset={[0, 0.8, 1.5]} labelAt={[PADS2[0][0] + 0.2, 0.3, 1.9]}>
+        <mesh ref={charco} geometry={flux} position={[PADS2[0][0], 0.065, 0.1]} material={FLUX} renderOrder={1} />
+        <mesh geometry={flux2} position={[PADS2[1][0] + 0.1, 0.064, 0]} material={FLUX} renderOrder={1} />
       </Part>
       <Part id="componente" offset={[0, -2, 0]} labelAt={[0, -3.6, 2]}>
         {/* resistencia del otro lado de la placa, con sus patas dobladas */}
@@ -472,9 +650,36 @@ export function PuntoModel(p: PuntoParams) {
           ))}
         </group>
       </Part>
+      {soldando && (
+        <group userData={{ noBounds: true }}>
+          <group ref={soldador} position={[-20, 20, 0]}>
+            <group rotation={[0, 0.3, Math.PI * 0.74]}>
+              <mesh geometry={punta} castShadow>
+                <meshStandardMaterial color={p.puntaLimpia ? '#cfd3d8' : '#3b332c'} metalness={p.puntaLimpia ? 1 : 0.3} roughness={p.puntaLimpia ? 0.22 : 0.85} />
+              </mesh>
+              <mesh position={[14.4, 0, 0]} rotation={[0, 0, Math.PI / 2]} material={EM.nickel}>
+                <cylinderGeometry args={[2, 2, 2.8, 6]} />
+              </mesh>
+              <mesh position={[27, 0, 0]} rotation={[0, 0, Math.PI / 2]} material={EM.steel}>
+                <cylinderGeometry args={[1.7, 1.7, 23, 32]} />
+              </mesh>
+            </group>
+          </group>
+          <group ref={alambre} position={[20, 20, 0]}>
+            <mesh position={[3, 7.2, 4.8]} quaternion={INCLINADO} material={TIN_LEAD} castShadow>
+              <cylinderGeometry args={[0.24, 0.24, 18.4, 16]} />
+            </mesh>
+          </group>
+          <group ref={humo} position={[PADS2[0][0], 1.2, 0]} visible={false}>
+            <Humo u={3.2} opacidad={p.temperatura > 400 ? 0.6 : 0.35} />
+          </group>
+        </group>
+      )}
     </group>
   )
 }
+const PLANO_QUEMADO = new THREE.PlaneGeometry(6, 6).rotateX(-Math.PI / 2)
+const INCLINADO = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(3, 7.2, 4.8).normalize())
 
 // Diseño de la placa (mm, origen en el centro, 50 × 32 mm): LED intermitente con 555.
 const BW = 50
@@ -587,11 +792,14 @@ function drawLayout(ctx: CanvasRenderingContext2D, w: number, _h: number, color:
 
 const COPPER_FULL = canvasTex(1000, 640, (ctx, w, h) => {
   const g = ctx.createLinearGradient(0, 0, w, h)
-  g.addColorStop(0, '#e9a57a')
-  g.addColorStop(0.5, '#d98c5f')
-  g.addColorStop(1, '#e8a173')
+  g.addColorStop(0, '#cf8658')
+  g.addColorStop(0.5, '#bd7347')
+  g.addColorStop(1, '#ca8052')
   ctx.fillStyle = g
   ctx.fillRect(0, 0, w, h)
+  // óxido y marcas de los dedos
+  blotch(ctx, w, h, 34, 'rgba(110,52,22,0.16)', 170, 6)
+  blotch(ctx, w, h, 20, 'rgba(150,84,96,0.1)', 120, 9)
   // rayas del lijado con virulana
   for (let i = 0; i < 900; i++) {
     ctx.strokeStyle = `rgba(${i % 2 ? '255,230,210' : '120,60,30'},0.08)`
@@ -637,12 +845,12 @@ export function PcbModel({ etapa }: PcbParams) {
           {etapa < 2 ? (
             <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
               <planeGeometry args={[BW, BH]} />
-              <meshStandardMaterial map={COPPER_FULL ?? undefined} metalness={1} roughness={0.25} />
+              <meshStandardMaterial map={COPPER_FULL ?? undefined} metalness={0.95} roughness={0.42} roughnessMap={USO_R} />
             </mesh>
           ) : (
             <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
               <planeGeometry args={[BW, BH]} />
-              <meshStandardMaterial color={etapa === 2 ? '#c98057' : '#e19468'} map={COPPER_FULL ?? undefined} alphaMap={copperMap ?? undefined} alphaTest={0.5} metalness={1} roughness={etapa >= 4 ? 0.35 : 0.22} />
+              <meshStandardMaterial color={etapa === 2 ? '#e0c0ae' : '#ffffff'} map={COPPER_FULL ?? undefined} alphaMap={copperMap ?? undefined} alphaTest={0.5} metalness={1} roughness={0.42} />
             </mesh>
           )}
         </Part>
@@ -718,7 +926,7 @@ function Components() {
       <group position={[0, below, 0]} rotation={[Math.PI, 0, 0]}>
         {/* 555 en encapsulado DIP-8 */}
         <group position={[-2.19, 1.7, 0]}>
-          <RoundedBox args={[9.8, 3.2, 6.4]} radius={0.3} smoothness={2} material={CM.chip} castShadow />
+          <Caja args={[9.8, 3.2, 6.4]} radius={0.3} smoothness={2} material={CM.chip} castShadow />
           <mesh position={[0, 1.61, 0]} rotation={[-Math.PI / 2, 0, 0]}>
             <planeGeometry args={[9.4, 6]} />
             <meshStandardMaterial map={icLabel} roughness={0.45} />
@@ -759,9 +967,9 @@ function Components() {
         </group>
         {/* bornera de dos tornillos */}
         <group position={[20, 5, 2.46]}>
-          <RoundedBox args={[7.5, 10, 10]} radius={0.3} smoothness={2} castShadow>
+          <Caja args={[7.5, 10, 10]} radius={0.3} smoothness={2} castShadow>
             <meshStandardMaterial color="#1f7a3a" roughness={0.5} />
-          </RoundedBox>
+          </Caja>
           {[-2.54, 2.54].map((z) => (
             <mesh key={z} position={[0, 5.05, z]} rotation={[-Math.PI / 2, 0, 0]} material={EM.nickel}>
               <circleGeometry args={[1.5, 20]} />
@@ -778,6 +986,106 @@ export interface FuenteParams {
   /** corriente que toma la carga (mA) */
   carga: number
 }
+
+/** Placa de la fuente: máscara verde con las pistas anchas, los pads y la serigrafía de cada componente. */
+const PLACA_FUENTE = (() => {
+  const S = 80
+  const tapa = canvasTex(19 * S, 7.5 * S, (ctx, w, h) => {
+    const X = (x: number) => (x + 9.5) * S
+    const Z = (z: number) => (z + 3.75) * S
+    ctx.fillStyle = '#1b5230'
+    ctx.fillRect(0, 0, w, h)
+    blotch(ctx, w, h, 26, 'rgba(8,34,18,0.2)', 200, 5)
+    const pista = (pts: [number, number][], g = 0.34) => {
+      for (const [c, k] of [['#0f3a20', 6], ['#2f7a49', 0]] as [string, number][]) {
+        ctx.strokeStyle = c
+        ctx.lineWidth = g * S + k
+        ctx.lineJoin = ctx.lineCap = 'round'
+        ctx.beginPath()
+        pts.forEach(([x, z], i) => (i ? ctx.lineTo(X(x), Z(z)) : ctx.moveTo(X(x), Z(z))))
+        ctx.stroke()
+      }
+    }
+    pista([[-8.6, 2.6], [-8.6, 1.6]])
+    pista([[-6.2, 1.6], [-6.2, 3.4], [-8.6, 3.4]])
+    pista([[-0.4, 1.0], [0.4, 1.8], [1.2, 1.4], [1.2, 0.82]])
+    pista([[-0.4, 1.8], [-0.4, -2.2], [0.4, -2.4], [1.2, -1.22]])
+    pista([[2.22, -0.2], [3.6, -0.2], [4.3, -0.2]])
+    pista([[4.3, -0.2], [5.4, 0.2], [6.35, -0.6], [6.35, -1.35]])
+    pista([[0.18, -0.2], [0.18, 2.7], [6.6, 2.7], [8.6, 2.7], [8.6, -0.9]], 0.5)
+    pista([[4.3, -1.1], [4.3, 2.7]])
+    pista([[6.6, -1.35], [6.6, 2.7]])
+    pista([[6.85, -1.35], [6.85, -0.4], [7.6, -0.4], [8.6, -1.9]])
+    pista([[7.6, -0.4], [8.2, 1.6]])
+    for (const [x, z] of [[-8.6, 1.6], [-6.2, 1.6], [-8.6, 2.6], [-8.6, 3.4], [-0.4, 1.0], [-0.4, 1.8], [1.2, 0.82], [1.2, -1.22], [2.22, -0.2], [0.18, -0.2], [6.35, -1.35], [6.6, -1.35], [6.85, -1.35], [8.2, 1.6]]) {
+      ctx.fillStyle = '#d5d9dd'
+      ctx.beginPath()
+      ctx.arc(X(x), Z(z), 0.2 * S, 0, 7)
+      ctx.fill()
+      ctx.fillStyle = '#16181a'
+      ctx.beginPath()
+      ctx.arc(X(x), Z(z), 0.07 * S, 0, 7)
+      ctx.fill()
+    }
+    // agujeros de fijación
+    for (const x of [-9, 9])
+      for (const z of [-3.25, 3.25]) {
+        ctx.fillStyle = '#c9a24d'
+        ctx.beginPath()
+        ctx.arc(X(x), Z(z), 0.3 * S, 0, 7)
+        ctx.fill()
+        ctx.fillStyle = '#0d0f10'
+        ctx.beginPath()
+        ctx.arc(X(x), Z(z), 0.18 * S, 0, 7)
+        ctx.fill()
+      }
+    ctx.strokeStyle = ctx.fillStyle = '#e9edf0'
+    ctx.lineWidth = 3
+    ctx.strokeRect(X(-7.9), Z(-2.5), 6.2 * S, 3.8 * S)
+    ctx.beginPath()
+    ctx.arc(X(4.3), Z(-0.6), 0.95 * S, 0, 7)
+    ctx.stroke()
+    ctx.font = 'bold 30px Arial'
+    for (const [q, x, z] of [['F1', -7.7, 2.9], ['220 V ~', -9.2, -0.4], ['T1', -7.8, -2.65], ['D1–D4', 0.6, 2.2], ['C1', 5.1, 0.6], ['IC1', 7.4, -2.6], ['LED1', 7.0, 2.1], ['12 V', 7.3, -3.0], ['FUENTE 12 V · 1 A', -4.6, 3.3]] as [string, number, number][]) ctx.fillText(q, X(x), Z(z))
+  })
+  const t = std({ map: tapa, roughness: 0.38 })
+  return [FR4_EDGE, FR4_EDGE, t, FR4, FR4_EDGE, FR4_EDGE]
+})()
+
+/** Tapa del capacitor: aluminio con las ranuras de seguridad en cruz. */
+const TAPA_CAP = canvasTex(256, 256, (ctx, w, h) => {
+  ctx.fillStyle = '#c6cace'
+  ctx.fillRect(0, 0, w, h)
+  ctx.strokeStyle = '#6b7075'
+  ctx.lineWidth = 7
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.moveTo(w * 0.24, h / 2)
+  ctx.lineTo(w * 0.76, h / 2)
+  ctx.moveTo(w / 2, h * 0.24)
+  ctx.lineTo(w / 2, h * 0.76)
+  ctx.stroke()
+})
+
+/** Frente del osciloscopio: marco, rótulos y botones. */
+const FRENTE_OSC = canvasTex(1024, 540, (ctx, w, h) => {
+  ctx.fillStyle = '#2b2f36'
+  ctx.fillRect(0, 0, w, h)
+  ctx.fillStyle = '#121418'
+  ctx.fillRect(26, 26, 650, 446)
+  ctx.fillStyle = '#e6e9ed'
+  ctx.font = 'bold 26px Arial'
+  ctx.fillText('OSCILOSCOPIO DIGITAL · 50 MHz', 34, 512)
+  ctx.font = '21px Arial'
+  ctx.textAlign = 'center'
+  for (const [q, x, y] of [['V/DIV', 761, 54], ['s/DIV', 875, 54], ['POS Y', 761, 186], ['NIVEL', 875, 186], ['CH1', 910, 400]] as [string, number, number][]) ctx.fillText(q, x, y)
+  for (let i = 0; i < 4; i++) {
+    ctx.fillStyle = i === 0 ? '#3aa35b' : '#565c66'
+    ctx.fillRect(712 + i * 66, 300, 50, 26)
+    ctx.fillStyle = 'rgba(255,255,255,0.18)'
+    ctx.fillRect(712 + i * 66, 300, 50, 5)
+  }
+})
 
 /** Pantalla del osciloscopio con la forma de onda de la etapa elegida. */
 function useScope(etapa: Etapa, carga: number) {
@@ -853,29 +1161,80 @@ function useScope(etapa: Etapa, carga: number) {
 
 /** Transformador de chapas EI con su carrete y los cables de primario y secundario. Base en y = 0. */
 function Transformer() {
-  const lam = useMemo(
-    () =>
+  const caras = useMemo(() => {
+    const chapas = (vert: boolean) =>
       canvasTex(256, 256, (ctx, w, h) => {
-        ctx.fillStyle = '#4b4f55'
+        ctx.fillStyle = '#5a5e64'
         ctx.fillRect(0, 0, w, h)
-        for (let y = 0; y < h; y += 4) {
-          ctx.fillStyle = y % 8 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.25)'
-          ctx.fillRect(0, y, w, 2)
+        const r = rng(4)
+        for (let k = 0; k < w; k += 5) {
+          const g = 60 + r() * 60
+          ctx.fillStyle = `rgb(${g},${g + 2},${g + 6})`
+          if (vert) ctx.fillRect(k, 0, 3, h)
+          else ctx.fillRect(0, k, w, 3)
         }
-      }),
-    [],
-  )
+        blotch(ctx, w, h, 8, 'rgba(100,60,34,0.25)', 60, 3)
+      })
+    // frente: chapa E con la unión de la I y los cuatro remaches
+    const frente = canvasTex(512, 400, (ctx, w, h) => {
+      ctx.fillStyle = '#5d6167'
+      ctx.fillRect(0, 0, w, h)
+      blotch(ctx, w, h, 20, 'rgba(30,32,36,0.25)', 90, 5)
+      speckle(ctx, w, h, 14, 6)
+      ctx.strokeStyle = 'rgba(12,13,15,0.8)'
+      ctx.lineWidth = 3
+      ctx.beginPath()
+      ctx.moveTo(0, h * 0.17)
+      ctx.lineTo(w, h * 0.17)
+      ctx.stroke()
+      for (const x of [0.07, 0.93])
+        for (const y of [0.09, 0.91]) {
+          const g = ctx.createRadialGradient(x * w - 4, y * h - 4, 1, x * w, y * h, 17)
+          g.addColorStop(0, '#e8ebee')
+          g.addColorStop(0.7, '#8d9298')
+          g.addColorStop(1, '#1f2124')
+          ctx.fillStyle = g
+          ctx.beginPath()
+          ctx.arc(x * w, y * h, 17, 0, 7)
+          ctx.fill()
+        }
+    })
+    const cinta = canvasTex(512, 512, (ctx, w, h) => {
+      ctx.fillStyle = '#d8b64a'
+      ctx.fillRect(0, 0, w, h)
+      for (let y = 0; y < h; y += 64) {
+        ctx.fillStyle = 'rgba(120,86,14,0.35)'
+        ctx.fillRect(0, y, w, 4)
+        ctx.fillStyle = 'rgba(255,244,190,0.25)'
+        ctx.fillRect(0, y + 4, w, 10)
+      }
+      ctx.fillStyle = '#f4f3ec'
+      ctx.fillRect(60, 130, w - 120, 250)
+      ctx.fillStyle = '#15181d'
+      ctx.textAlign = 'center'
+      ctx.font = 'bold 58px Arial'
+      ctx.fillText('220 V', w / 2, 200)
+      ctx.fillText('12 V 1 A', w / 2, 272)
+      ctx.font = '34px Arial'
+      ctx.fillText('50 Hz', w / 2, 334)
+    })
+    const m = (map: THREE.Texture | null, metalness = 0.6) => std({ map, metalness, roughness: 0.5 })
+    const lado = m(chapas(true))
+    const tapa = m(chapas(false))
+    const f = m(frente)
+    return { nucleo: [lado, lado, tapa, tapa, f, f], cinta: std({ map: cinta, roughness: 0.45 }) }
+  }, [])
   return (
     <group>
       {/* paquete de chapas EI */}
-      <mesh position={[0, 2.2, 0]} castShadow>
+      <mesh position={[0, 2.2, 0]} material={caras.nucleo} castShadow receiveShadow>
         <boxGeometry args={[5.6, 4.4, 3.2]} />
-        <meshStandardMaterial map={lam ?? undefined} metalness={0.6} roughness={0.5} />
       </mesh>
-      {/* carrete con el bobinado (se ve el papel aislante) */}
-      <RoundedBox args={[2.8, 3.0, 4.6]} radius={0.25} smoothness={3} position={[0, 2.2, 0]} castShadow>
-        <meshStandardMaterial color="#e8d9a8" roughness={0.75} />
-      </RoundedBox>
+      {/* carrete con el bobinado, encintado */}
+      <Caja args={[2.8, 3.0, 4.6]} radius={0.3} smoothness={4} position={[0, 2.2, 0]} material={caras.cinta} castShadow />
+      {[-1, 1].map((s) => (
+        <Caja key={`t${s}`} args={[3.1, 0.14, 4.7]} radius={0.05} position={[0, 2.2 + s * 1.52, 0]} material={CM.plastic} castShadow />
+      ))}
       {/* escuadras de montaje */}
       {[-1, 1].map((s) => (
         <mesh key={s} position={[s * 3.3, 0.06, 0]} material={EM.steel}>
@@ -906,8 +1265,19 @@ function Diode({ position, rotY = 0 }: { position: V3; rotY?: number }) {
         <meshStandardMaterial color="#c9ccd1" />
       </mesh>
       <mesh rotation={[0, 0, Math.PI / 2]} material={TIN_LEAD}>
-        <cylinderGeometry args={[0.02, 0.02, 1.2, 6]} />
+        <cylinderGeometry args={[0.02, 0.02, 1.2, 8]} />
       </mesh>
+      {/* patas dobladas hasta la placa y su soldadura */}
+      {[-0.6, 0.6].map((x) => (
+        <group key={x} position={[x, 0, 0]}>
+          <mesh position={[0, -0.12, 0]} material={TIN_LEAD}>
+            <cylinderGeometry args={[0.02, 0.02, 0.26, 8]} />
+          </mesh>
+          <mesh position={[0, -0.24, 0]} material={SOLDER}>
+            <coneGeometry args={[0.09, 0.07, 16]} />
+          </mesh>
+        </group>
+      ))}
     </group>
   )
 }
@@ -968,9 +1338,8 @@ export function FuenteModel({ etapa, carga }: FuenteParams) {
   return (
     <group>
       {/* placa base de la fuente */}
-      <mesh position={[0, 0.15, 0]} castShadow receiveShadow>
+      <mesh position={[0, 0.15, 0]} material={PLACA_FUENTE} castShadow receiveShadow>
         <boxGeometry args={[19, 0.3, 7.5]} />
-        <meshStandardMaterial color="#2f6b3e" roughness={0.5} />
       </mesh>
       <Part id="fusible" offset={[-1, 0, 2]} labelAt={[-7.5, 1.4, 1.6]}>
         <group position={[-7.4, 0.3, 1.6]}>
@@ -997,10 +1366,10 @@ export function FuenteModel({ etapa, carga }: FuenteParams) {
       </Part>
       <Part id="puente" offset={[0, 2, 1]} labelAt={[1.2, 1.3, 1.2]}>
         {/* cuatro diodos en rombo */}
-        <Diode position={[0.6, 0.55, 0.4]} rotY={0.785} />
-        <Diode position={[1.8, 0.55, 0.4]} rotY={-0.785} />
-        <Diode position={[0.6, 0.55, -0.8]} rotY={-0.785} />
-        <Diode position={[1.8, 0.55, -0.8]} rotY={0.785} />
+        <Diode position={[0.6, 0.55, 0.4]} rotY={-0.785} />
+        <Diode position={[1.8, 0.55, 0.4]} rotY={0.785} />
+        <Diode position={[0.6, 0.55, -0.8]} rotY={0.785} />
+        <Diode position={[1.8, 0.55, -0.8]} rotY={-0.785} />
       </Part>
       <Part id="capacitor" offset={[0, 3, 0]} labelAt={[4.3, 3.6, 0]}>
         <group position={[4.3, 1.75, -0.6]}>
@@ -1008,9 +1377,16 @@ export function FuenteModel({ etapa, carga }: FuenteParams) {
             <cylinderGeometry args={[0.8, 0.8, 2.9, 36]} />
             <meshStandardMaterial map={capLabel} roughness={0.35} />
           </mesh>
-          <mesh position={[0, 1.46, 0]} rotation={[-Math.PI / 2, 0, 0]} material={EM.nickel}>
-            <circleGeometry args={[0.74, 32]} />
+          <mesh position={[0, 1.46, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[0.72, 40]} />
+            <meshStandardMaterial map={TAPA_CAP ?? undefined} metalness={0.8} roughness={0.4} />
           </mesh>
+          {[1.45, -1.45].map((y) => (
+            <mesh key={y} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <torusGeometry args={[0.76, 0.05, 10, 40]} />
+              <meshStandardMaterial color="#121418" roughness={0.35} />
+            </mesh>
+          ))}
         </group>
       </Part>
       <Part id="regulador" offset={[0, 3, -1.5]} labelAt={[6.6, 3.9, -1.6]}>
@@ -1056,9 +1432,9 @@ export function FuenteModel({ etapa, carga }: FuenteParams) {
           </mesh>
         </group>
         <group position={[8.6, 0.3, -1.4]}>
-          <RoundedBox args={[1.0, 1.0, 2.0]} radius={0.06} smoothness={2} position={[0, 0.5, 0]}>
+          <Caja args={[1.0, 1.0, 2.0]} radius={0.06} smoothness={2} position={[0, 0.5, 0]}>
             <meshStandardMaterial color="#1f7a3a" roughness={0.5} />
-          </RoundedBox>
+          </Caja>
           {[-0.5, 0.5].map((z, i) => (
             <mesh key={z} position={[0, 1.01, z]} rotation={[-Math.PI / 2, 0, 0]}>
               <circleGeometry args={[0.28, 20]} />
@@ -1070,9 +1446,13 @@ export function FuenteModel({ etapa, carga }: FuenteParams) {
       {/* ---------------------------------------- osciloscopio y su punta */}
       <Part id="osciloscopio" offset={[0, 0, -3]} labelAt={[SCOPE[0] - 4, 6.4, SCOPE[2]]}>
         <group position={SCOPE}>
-          <RoundedBox args={[12, 6.4, 4.2]} radius={0.4} smoothness={3} position={[0, 3.2, 0]} material={CM.plasticGray} castShadow receiveShadow />
-          <mesh position={[-1.6, 3.4, 2.11]}>
-            <planeGeometry args={[7.2, 5.0]} />
+          <Caja args={[12, 6.4, 4.2]} radius={0.4} smoothness={3} position={[0, 3.2, 0]} material={CM.plasticGray} castShadow receiveShadow />
+          <mesh position={[0, 3.2, 2.104]}>
+            <planeGeometry args={[11.4, 6.0]} />
+            <meshStandardMaterial map={FRENTE_OSC ?? undefined} roughness={0.5} />
+          </mesh>
+          <mesh position={[-1.8, 3.42, 2.115]}>
+            <planeGeometry args={[6.9, 4.65]} />
             <meshStandardMaterial color="#000" emissive="#ffffff" emissiveMap={scope} emissiveIntensity={1} />
           </mesh>
           {/* perillas y conector BNC del canal 1 */}

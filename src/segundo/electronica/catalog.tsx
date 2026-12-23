@@ -66,6 +66,10 @@ function PuntoControls({ params, set }: { params: PuntoParams; set: (p: Partial<
   const d = diagnosticarPunto(params)
   return (
     <>
+      <button type="button" className="btn primary" onClick={() => set({ pasada: (params.pasada ?? 0) + 1 })}>
+        ▶ Soldar el punto
+      </button>
+      <p className="hint">Elegí los valores, tocá Soldar y mirá cómo se funde el estaño.</p>
       <Slider label="Temperatura de la punta" value={params.temperatura} min={220} max={460} step={10} format={(v) => `${v} °C`} onChange={(temperatura) => set({ temperatura })} />
       <Slider label="Tiempo calentando" value={params.tiempo} min={0.5} max={8} step={0.5} format={(v) => `${f(v)} s`} onChange={(tiempo) => set({ tiempo })} />
       <Field label="Cantidad de estaño">

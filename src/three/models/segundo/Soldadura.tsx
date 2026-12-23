@@ -227,7 +227,7 @@ export function CordonModel(p: CordonParams) {
     tintGeo.setDrawRange(0, k >= 1 ? Infinity : Math.floor(200 * k) * 6)
     if (gotas.current) gotas.current.count = k >= 1 ? spatter.length : spatter.filter((q) => q[0] < -L / 2 + L * k).length
     if (hot.t) hot.t.offset.x = 1 - k * hot.t.repeat.x
-    hot.m.emissiveIntensity = t >= 1.4 ? 0 : 2.4 * Math.max(0, 1 - Math.max(0, t - 1) / 0.4)
+    hot.m.emissiveIntensity = t >= 1.4 ? 0 : 1.5 * Math.max(0, 1 - Math.max(0, t - 1) / 0.4)
     if (pistola.current) {
       pistola.current.visible = t < 1
       pistola.current.position.x = -L / 2 + 0.05 + (L - 0.1) * k

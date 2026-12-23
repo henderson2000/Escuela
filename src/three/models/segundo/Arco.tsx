@@ -131,10 +131,10 @@ export function Arc({ power, u = 1, chispas = 1, gap = 0.03, charco = 0.055 }: {
         <meshBasicMaterial color="#ffffff" toneMapped={false} />
       </mesh>
       <sprite ref={glow}>
-        <spriteMaterial map={GLOW ?? undefined} color="#dff4ff" blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+        <spriteMaterial map={GLOW ?? undefined} color="#dff4ff" blending={THREE.AdditiveBlending} depthWrite={false} depthTest={false} toneMapped={false} />
       </sprite>
       <sprite ref={halo}>
-        <spriteMaterial map={GLOW ?? undefined} color="#5fb4ff" opacity={0.3} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+        <spriteMaterial map={GLOW ?? undefined} color="#5fb4ff" opacity={0.3} blending={THREE.AdditiveBlending} depthWrite={false} depthTest={false} toneMapped={false} />
       </sprite>
       <pointLight ref={light} color="#d6efff" distance={60 * u} decay={1.2} position={[0, 0.9 * u, 0.2 * u]} />
       <pointLight ref={warm} color="#ff8a3d" distance={6 * u} decay={2} position={[0, 0.08 * u, 0]} />
@@ -162,6 +162,31 @@ export function Arc({ power, u = 1, chispas = 1, gap = 0.03, charco = 0.055 }: {
         <planeGeometry args={[charco * 2.3 * u, charco * 2.3 * u]} />
         <meshBasicMaterial map={CHARCO ?? undefined} transparent depthWrite={false} toneMapped={false} polygonOffset polygonOffsetFactor={-4} />
       </mesh>
+    </group>
+  )
+}
+
+/** Hilito de humo (flux que se quema). `u` = tamaño en unidades del modelo. */
+export function Humo({ u = 1, opacidad = 0.4 }: { u?: number; opacidad?: number }) {
+  const ref = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime
+    ref.current?.children.forEach((c, i) => {
+      const k = (t * 0.3 + i / 7) % 1
+      c.position.set(Math.sin(i * 2.1 + t + k * 3) * 0.18 * u * k, k * 2.2 * u, Math.cos(i * 1.7 + k * 2) * 0.14 * u * k)
+      c.scale.setScalar(u * (0.12 + k * 0.7))
+      const m = (c as THREE.Sprite).material as THREE.SpriteMaterial
+      m.opacity = opacidad * Math.sin(Math.pow(k, 0.5) * Math.PI)
+      m.rotation = i + t * 0.3
+    })
+  })
+  return (
+    <group ref={ref} userData={{ noBounds: true }}>
+      {Array.from({ length: 7 }, (_, i) => (
+        <sprite key={i}>
+          <spriteMaterial map={HUMO ?? undefined} color="#d5dae0" transparent opacity={0} depthWrite={false} />
+        </sprite>
+      ))}
     </group>
   )
 }

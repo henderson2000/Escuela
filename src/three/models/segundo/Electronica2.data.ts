@@ -20,6 +20,8 @@ export interface PuntoParams {
   tiempo: number
   estano: Estano
   puntaLimpia: boolean
+  /** cuenta las veces que se tocó "Soldar" */
+  pasada?: number
 }
 
 export type Resultado = 'buena' | 'fria' | 'poco' | 'exceso' | 'puente' | 'levantada'
