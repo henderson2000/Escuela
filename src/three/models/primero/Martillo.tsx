@@ -143,8 +143,8 @@ const metal = (fina: boolean) =>
   canvasTex(512, 512, (ctx, w, h) => {
     ctx.fillStyle = '#dfe2e6'
     ctx.fillRect(0, 0, w, h)
-    blotch(ctx, w, h, 16, 'rgba(96,104,116,0.3)', 150, 21)
-    blotch(ctx, w, h, 14, 'rgba(255,255,255,0.45)', 130, 34)
+    blotch(ctx, w, h, 16, 'rgba(96,104,116,0.07)', 150, 21)
+    blotch(ctx, w, h, 14, 'rgba(255,255,255,0.12)', 130, 34)
     const r = rng(12)
     for (let i = 0; i < 900; i++) {
       ctx.strokeStyle = r() < 0.55 ? `rgba(52,58,68,${0.05 + r() * 0.2})` : `rgba(255,255,255,${0.08 + r() * 0.3})`
