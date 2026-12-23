@@ -6,6 +6,7 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import { LocalEnvironment, hasWebGL } from '../three/Viewer'
 import { PartsContext, type PartsState } from '../three/Part'
 import { HtmlLayerContext } from '../three/Label'
+import { Preparar } from '../three/Preparar'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { ENV_BG, Environment, type EnvName } from './environments'
 
@@ -117,9 +118,11 @@ function Grounded({ children, onBox, k }: { children: ReactNode; onBox: (b: THRE
     invalidate()
   })
   return (
-    <group ref={ref}>
-      <group ref={inner}>{children}</group>
-    </group>
+    <Preparar k={k}>
+      <group ref={ref}>
+        <group ref={inner}>{children}</group>
+      </group>
+    </Preparar>
   )
 }
 
@@ -266,7 +269,9 @@ export function LabScene({ children, modelKey, parts, camera, overlay, onBackgro
           <SunLight size={size} />
           <ShadowGuard />
           <directionalLight position={[-8, 6, -6]} intensity={0.35} color="#a9c4ff" />
-          <Environment name={environment} size={size} wall={mount === 'wall' ? wall : null} />
+          <Preparar k={environment}>
+            <Environment name={environment} size={size} wall={mount === 'wall' ? wall : null} />
+          </Preparar>
           <WakeFor deps={[modelKey, size, environment]} ms={3000} />
           <Suspense fallback={null}>
             <HtmlLayerContext.Provider value={layer}>

@@ -561,8 +561,8 @@ export function PuntoModel(p: PuntoParams) {
     const m = suave(T1 - 0.2, T2, x)
     charco.current?.scale.set(Math.max(0.01, m), 1, Math.max(0.01, m))
     quemado.current?.scale.set(Math.max(0.01, suave(0.8, T3, x)), 1, Math.max(0.01, suave(0.8, T3, x)))
-    if (pad0.current && burnt) {
-      const l = suave(T2, T3, x)
+    if (pad0.current) {
+      const l = burnt ? suave(T2, T3, x) : 0
       pad0.current.rotation.z = 0.25 * l
       pad0.current.position.y = 0.33 * l
     }

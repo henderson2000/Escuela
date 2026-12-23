@@ -54,7 +54,21 @@ export function sdfGeometry(f: Sdf, lo: P, hi: P, step: number, uv = 1) {
   const nz = Math.ceil((hi[2] - lo[2]) / step) + 1
   const val = new Float32Array(nx * ny * nz)
   const at = (i: number, j: number, k: number) => i + nx * (j + ny * k)
-  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) val[at(i, j, k)] = f(lo[0] + i * step, lo[1] + j * step, lo[2] + k * step)
+  // de a bloques: si el centro está lejos de la superficie, todo el bloque queda afuera (o adentro) y no hace
+  // falta calcularlo punto por punto; si está cerca, se parte en ocho. Es la mayor parte del tiempo en las compus lentas.
+  const bloque = (i0: number, j0: number, k0: number, B: number) => {
+    if (i0 >= nx || j0 >= ny || k0 >= nz) return
+    const m = (B - 1) / 2
+    const c = f(lo[0] + (i0 + m) * step, lo[1] + (j0 + m) * step, lo[2] + (k0 + m) * step)
+    if (B === 1) val[at(i0, j0, k0)] = c
+    else if (abs(c) > step * B * 1.48) {
+      for (let k = k0; k < k0 + B && k < nz; k++) for (let j = j0; j < j0 + B && j < ny; j++) for (let i = i0; i < i0 + B && i < nx; i++) val[at(i, j, k)] = c
+    } else {
+      const q = B / 2
+      for (let o = 0; o < 8; o++) bloque(i0 + (o & 1) * q, j0 + ((o >> 1) & 1) * q, k0 + (o >> 2) * q, q)
+    }
+  }
+  for (let k = 0; k < nz; k += 8) for (let j = 0; j < ny; j += 8) for (let i = 0; i < nx; i += 8) bloque(i, j, k, 8)
 
   const cell = new Int32Array(nx * ny * nz).fill(-1)
   const pos: number[] = []
@@ -63,6 +77,7 @@ export function sdfGeometry(f: Sdf, lo: P, hi: P, step: number, uv = 1) {
   for (let k = 0; k < nz - 1; k++)
     for (let j = 0; j < ny - 1; j++)
       for (let i = 0; i < nx - 1; i++) {
+        if (abs(val[at(i, j, k)]) > step * 3) continue // celda lejos de la superficie
         let n = 0
         let sx = 0
         let sy = 0
@@ -156,3 +171,10 @@ export function sdfGeometry(f: Sdf, lo: P, hi: P, step: number, uv = 1) {
 /** Tubo suave que pasa por los puntos dados. */
 export const tube = (pts: P[], r: number, seg = pts.length * 8, radial = 10, closed = false) =>
   new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), closed, 'centripetal'), seg, r, radial, closed)
+
+const guardados = new Map<string, unknown>()
+/** Guarda lo que cuesta calcular: al volver a abrir el modelo aparece al instante. */
+export function guardado<T>(clave: string, armar: () => T): T {
+  if (!guardados.has(clave)) guardados.set(clave, armar())
+  return guardados.get(clave) as T
+}

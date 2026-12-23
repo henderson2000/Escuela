@@ -4,7 +4,7 @@ import { Part } from '../../Part'
 import { Label } from '../../Label'
 import { AC, LIMA_N, MADERA, USO_R, perfilSuave } from '../../acabados'
 import { latheGeometry, useCanvasTexture } from '../../helpers'
-import { blotch, speckle } from '../segundo/soldaduraShared'
+import { blotch, canvasTex, rng, speckle } from '../segundo/soldaduraShared'
 import type { MartilloParams } from './Martillo.data'
 export { ETAPAS, martilloParts } from './Martillo.data'
 export type { MartilloParams } from './Martillo.data'
@@ -138,6 +138,30 @@ function Raya({ a, b, color }: { a: P3; b: P3; color: string }) {
   )
 }
 
+/** Acero trabajado: tono desparejo y rayas (cruzadas de lima, o largas de lija en la pieza terminada). */
+const metal = (fina: boolean) =>
+  canvasTex(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#dfe2e6'
+    ctx.fillRect(0, 0, w, h)
+    blotch(ctx, w, h, 16, 'rgba(96,104,116,0.3)', 150, 21)
+    blotch(ctx, w, h, 14, 'rgba(255,255,255,0.45)', 130, 34)
+    const r = rng(12)
+    for (let i = 0; i < 900; i++) {
+      ctx.strokeStyle = r() < 0.55 ? `rgba(52,58,68,${0.05 + r() * 0.2})` : `rgba(255,255,255,${0.08 + r() * 0.3})`
+      ctx.lineWidth = 0.5 + r() * 0.9
+      const x = r() * w
+      const y = r() * h
+      const l = fina ? 90 + r() * 260 : 40 + r() * 130
+      const a = fina ? (r() - 0.5) * 0.05 : (i % 3 ? 0.75 : -0.6) + (r() - 0.5) * 0.12
+      ctx.beginPath()
+      ctx.moveTo(x, y)
+      ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l)
+      ctx.stroke()
+    }
+  })
+const LIMADO = metal(false)
+const LIJADO = metal(true)
+
 export function MartilloModel({ etapa, cotas, caras }: MartilloParams) {
   const pena = useMemo(penaGeometry, [])
   const body = useMemo(() => bodyGeometry(etapa >= 4), [etapa])
@@ -180,8 +204,8 @@ export function MartilloModel({ etapa, cotas, caras }: MartilloParams) {
       : etapa === 2
         ? { map: copper, metalness: 0.65, roughness: 0.48, normalMap: LIMA_N, normalScale: new THREE.Vector2(0.4, 0.4) }
         : etapa >= 5
-          ? { color: '#cfd4d9', metalness: 0.88, roughness: 0.26, roughnessMap: USO_R }
-          : { color: '#b9bec5', metalness: 0.72, roughness: 0.5, roughnessMap: USO_R, normalMap: LIMA_N, normalScale: new THREE.Vector2(1, 1) }
+          ? { color: '#cfd4d9', map: LIJADO, metalness: 0.88, roughness: 0.26, roughnessMap: USO_R }
+          : { color: '#c4c9d0', map: LIMADO, metalness: 0.72, roughness: 0.5, roughnessMap: USO_R, normalMap: LIMA_N, normalScale: new THREE.Vector2(1, 1) }
   const rayado = etapa === 2 ? '#f7e3cf' : '#4a4e55'
   // cabo: óvalo que se ensancha en la empuñadura, con el espesor del ojo
   const cabo = useMemo(

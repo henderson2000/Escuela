@@ -15,33 +15,79 @@ export function smoothNoise(seed: number, freq: number) {
     fy: Math.round(freq * (1 + ((seed * 3 + i * 11) % 7) * 0.25)),
     p: (seed * 1.7 + i * 2.3) % (Math.PI * 2),
   }))
-  return (x: number, y: number, size: number) =>
-    k.reduce((s, q) => s + Math.sin(((x * q.fx) / size) * Math.PI * 2 + q.p) * Math.cos(((y * q.fy) / size) * Math.PI * 2 - q.p), 0) / k.length
+  // senos y cosenos ya calculados para cada fila y columna (se piden cientos de miles de veces)
+  let n = 0
+  let sx = new Float64Array(0)
+  let cy = new Float64Array(0)
+  const sen = (q: (typeof k)[number], x: number, size: number) => Math.sin(((x * q.fx) / size) * Math.PI * 2 + q.p)
+  const cos = (q: (typeof k)[number], y: number, size: number) => Math.cos(((y * q.fy) / size) * Math.PI * 2 - q.p)
+  return (x: number, y: number, size: number) => {
+    let s = 0
+    if (size <= 4096 && Number.isInteger(size) && Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < size && y < size) {
+      if (n !== size) {
+        n = size
+        sx = new Float64Array(6 * n)
+        cy = new Float64Array(6 * n)
+        k.forEach((q, i) => {
+          for (let j = 0; j < n; j++) {
+            sx[j * 6 + i] = sen(q, j, n)
+            cy[j * 6 + i] = cos(q, j, n)
+          }
+        })
+      }
+      for (let i = 0; i < 6; i++) s += sx[x * 6 + i] * cy[y * 6 + i]
+    } else for (const q of k) s += sen(q, x, size) * cos(q, y, size)
+    return s / 6
+  }
+}
+
+/**
+ * Textura que se dibuja recién cuando hace falta mostrarla: así abrir un modelo no paga el dibujo de los demás.
+ */
+function texturaPerezosa(c: HTMLCanvasElement, dibujar: () => void) {
+  const t = new THREE.CanvasTexture(c)
+  let lista = false
+  Object.defineProperty(t.source, 'data', {
+    configurable: true,
+    get() {
+      if (!lista) {
+        lista = true
+        dibujar()
+      }
+      return c
+    },
+  })
+  return t
 }
 
 /** Mapa de normales a partir de una función de altura. */
 export function normalTex(size: number, height: (x: number, y: number) => number, strength: number, repeat: [number, number] = [1, 1]) {
   if (!hasDoc) return null
-  const h = new Float32Array(size * size)
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) h[y * size + x] = height(x, y)
   const c = document.createElement('canvas')
   c.width = c.height = size
-  const ctx = c.getContext('2d')!
-  const img = ctx.createImageData(size, size)
-  const at = (x: number, y: number) => h[((y + size) % size) * size + ((x + size) % size)]
-  for (let y = 0; y < size; y++)
-    for (let x = 0; x < size; x++) {
-      const dx = (at(x + 1, y) - at(x - 1, y)) * strength
-      const dy = (at(x, y + 1) - at(x, y - 1)) * strength
-      const n = new THREE.Vector3(-dx, -dy, 1).normalize()
-      const i = (y * size + x) * 4
-      img.data[i] = (n.x * 0.5 + 0.5) * 255
-      img.data[i + 1] = (n.y * 0.5 + 0.5) * 255
-      img.data[i + 2] = (n.z * 0.5 + 0.5) * 255
-      img.data[i + 3] = 255
+  const t = texturaPerezosa(c, () => {
+    const h = new Float32Array(size * size)
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) h[y * size + x] = height(x, y)
+    const ctx = c.getContext('2d')!
+    const img = ctx.createImageData(size, size)
+    const d = img.data
+    for (let y = 0; y < size; y++) {
+      const f = y * size
+      const arriba = ((y + size - 1) % size) * size
+      const abajo = ((y + 1) % size) * size
+      for (let x = 0; x < size; x++) {
+        const dx = (h[f + ((x + 1) % size)] - h[f + ((x + size - 1) % size)]) * strength
+        const dy = (h[abajo + x] - h[arriba + x]) * strength
+        const l = 127.5 / Math.sqrt(dx * dx + dy * dy + 1)
+        const i = (f + x) * 4
+        d[i] = 127.5 - dx * l
+        d[i + 1] = 127.5 - dy * l
+        d[i + 2] = 127.5 + l
+        d[i + 3] = 255
+      }
     }
-  ctx.putImageData(img, 0, 0)
-  const t = new THREE.CanvasTexture(c)
+    ctx.putImageData(img, 0, 0)
+  })
   t.wrapS = t.wrapT = THREE.RepeatWrapping
   t.repeat.set(repeat[0], repeat[1])
   return t
@@ -53,9 +99,7 @@ export function canvasTex(w: number, h: number, draw: (ctx: CanvasRenderingConte
   const c = document.createElement('canvas')
   c.width = w
   c.height = h
-  const ctx = c.getContext('2d')!
-  draw(ctx, w, h)
-  const t = new THREE.CanvasTexture(c)
+  const t = texturaPerezosa(c, () => draw(c.getContext('2d')!, w, h))
   if (color) t.colorSpace = THREE.SRGBColorSpace
   t.wrapS = t.wrapT = THREE.RepeatWrapping
   t.repeat.set(repeat[0], repeat[1])
@@ -73,11 +117,12 @@ export function rng(seed: number) {
 export function speckle(ctx: CanvasRenderingContext2D, w: number, h: number, amount: number, seed = 1) {
   const r = rng(seed)
   const img = ctx.getImageData(0, 0, w, h)
-  for (let i = 0; i < img.data.length; i += 4) {
+  const d = img.data
+  for (let i = 0, l = d.length; i < l; i += 4) {
     const n = (r() - 0.5) * amount
-    img.data[i] += n
-    img.data[i + 1] += n
-    img.data[i + 2] += n
+    d[i] += n
+    d[i + 1] += n
+    d[i + 2] += n
   }
   ctx.putImageData(img, 0, 0)
 }
@@ -85,14 +130,19 @@ export function speckle(ctx: CanvasRenderingContext2D, w: number, h: number, amo
 export function blotch(ctx: CanvasRenderingContext2D, w: number, h: number, n: number, color: string, max: number, seed = 2) {
   const r = rng(seed)
   for (let i = 0; i < n; i++) {
-    const x = r() * w
-    const y = r() * h
+    const x0 = r() * w
+    const y0 = r() * h
     const rad = 6 + r() * max
-    const g = ctx.createRadialGradient(x, y, 0, x, y, rad)
-    g.addColorStop(0, color)
-    g.addColorStop(1, 'rgba(0,0,0,0)')
-    ctx.fillStyle = g
-    ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2)
+    // las manchas que se salen por un borde siguen por el otro: así la textura se repite sin que se note la unión
+    for (const x of [x0 - w, x0, x0 + w])
+      for (const y of [y0 - h, y0, y0 + h]) {
+        if (x + rad < 0 || x - rad > w || y + rad < 0 || y - rad > h) continue
+        const g = ctx.createRadialGradient(x, y, 0, x, y, rad)
+        g.addColorStop(0, color)
+        g.addColorStop(1, 'rgba(0,0,0,0)')
+        ctx.fillStyle = g
+        ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2)
+      }
   }
 }
 

@@ -4,7 +4,7 @@ import { Part } from '../../Part'
 import { Caja } from '../../Caja'
 import { AC } from '../../acabados'
 import { useCanvasTexture } from '../../helpers'
-import { box, cone, sdfGeometry, smax, smin, tube, type Sdf } from '../../sdf'
+import { box, cone, guardado, sdfGeometry, smax, smin, tube, type Sdf } from '../../sdf'
 import { LEATHER_N, PLASTIC_N, blotch, canvasTex, rng, speckle } from './soldaduraShared'
 import { filtroDin } from './Soldadura.data'
 
@@ -91,7 +91,7 @@ const cascoOut = (x: number, y: number, z: number) => {
 }
 
 function Mascara({ sticker }: { sticker: THREE.Texture }) {
-  const casco = useMemo(() => {
+  const casco = guardado('casco', () => {
     const f: Sdf = (x, y, z) => {
       let d = cascoOut(x, y, z)
       // caja saliente del portafiltro
@@ -104,7 +104,7 @@ function Mascara({ sticker }: { sticker: THREE.Texture }) {
       return smax(d, -z - 0.42 + Math.abs(y) * 0.12, 0.03)
     }
     return sdfGeometry(f, [-1.2, -1.65, -0.5], [1.2, 1.6, 1.05], 0.036, 1)
-  }, [])
+  })
   const banda = useMemo(() => {
     const a: P[] = []
     for (let i = 0; i < 24; i++) {
@@ -239,7 +239,7 @@ const mano: Sdf = (x, y, z) => {
 }
 
 function Guantes() {
-  const g = useMemo(() => {
+  const g = guardado('guantes', () => {
     const lo: P = [-0.55, -0.85, -0.42]
     const hi: P = [0.8, 1.3, 0.42]
     return {
@@ -265,7 +265,7 @@ function Guantes() {
         return tube([[x, 0.02, 0.165], [x, 0.24, 0.168], [x, 0.4, 0.1]], 0.009, 14, 6)
       }),
     }
-  }, [])
+  })
   return (
     <>
       {[-0.78, 0.78].map((x) => (
@@ -339,7 +339,7 @@ const caida = (x: number, y: number) => {
 }
 
 function Delantal() {
-  const geo = useMemo(() => {
+  const geo = guardado('delantal', () => {
     const NX = 44
     const NY = 64
     const pos: number[] = []
@@ -388,8 +388,9 @@ function Delantal() {
       tira: tube([[-0.43, 1.9, -0.02], [-0.36, 2.35, -0.14], [-0.16, 2.6, -0.24], [0, 2.64, -0.26], [0.16, 2.6, -0.24], [0.36, 2.35, -0.14], [0.43, 1.9, -0.02]], 0.04, 60, 8),
       atar: tube([[0.94, 0.66, -0.17], [1.14, 0.62, -0.32], [1.2, 0.3, -0.42], [1.12, -0.1, -0.4], [1.17, -0.42, -0.38]], 0.032, 40, 8),
     }
-  }, [])
-  const tex = useMemo(
+  })
+  const tex = guardado(
+    'delantal-cuero',
     () =>
       canvasTex(840, 1140, (ctx, W, H) => {
         const X = (x: number) => ((x + 1.05) / 2.1) * W
@@ -445,7 +446,6 @@ function Delantal() {
         }
         costura([[-0.78, Y0 + 0.06], [0.78, Y0 + 0.06]], false)
       }),
-    [],
   )
   return (
     <group position={[0, -0.2, -0.3]}>
@@ -493,7 +493,7 @@ const botaOut: Sdf = (x, y, z) => {
 const suela2d = (x: number, z: number) => smin(cone(x, 0, z, [0, 0, -0.36], [0, 0, 0], 0.3, 0.26), smin(cone(x, 0, z, [0, 0, 0], [0.02, 0, 0.35], 0.26, 0.35), cone(x, 0, z, [0.02, 0, 0.35], [0.02, 0, 0.62], 0.35, 0.33), 0.1), 0.1)
 
 function Zapatos() {
-  const g = useMemo(() => {
+  const g = guardado('zapatos', () => {
     const lo: P = [-0.48, 0.05, -0.75]
     const hi: P = [0.48, 1.36, 1.05]
     const hueco = (x: number, y: number, z: number) => cone(x / 1.08, y, z * 0.92, [0, 0.7, -0.24], [0, 1.7, -0.27], 0.22, 0.27)
@@ -537,7 +537,7 @@ function Zapatos() {
     }
     const lengueta = tube([[0, 0.74, sup(0, 0.74) - 0.1], [0, 0.95, sup(0, 0.9) - 0.03], [0, 1.3, sup(0, 1.2) - 0.02], [0, 1.4, sup(0, 1.2) + 0.03]], 0.1, 24, 12).scale(1, 1, 1)
     return { bota, punta, talon, suela, lazos, lengueta, ojales: rows.flatMap((_, i) => [q(-1, i), q(1, i)]) }
-  }, [])
+  })
   return (
     <>
       {[-0.5, 0.5].map((x) => (

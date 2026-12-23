@@ -5,6 +5,7 @@ import { AdaptiveDpr, ContactShadows, OrbitControls } from '@react-three/drei'
 import { useKeepRendering } from './keepRendering'
 import { PartsContext, type PartsState, type Vec3 } from './Part'
 import { HtmlLayerContext } from './Label'
+import { Preparar } from './Preparar'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 
 /**
@@ -301,7 +302,9 @@ export function Viewer({
             <directionalLight position={[0, 3, 8]} intensity={0.35} />
             <Suspense fallback={null}>
               <HtmlLayerContext.Provider value={layer}>
-                <PartsContext.Provider value={ctx}>{children}</PartsContext.Provider>
+                <PartsContext.Provider value={ctx}>
+                  <Preparar>{children}</Preparar>
+                </PartsContext.Provider>
               </HtmlLayerContext.Provider>
               <ContactShadows position={[0, shadowY, 0]} opacity={0.55} scale={20} blur={2.4} far={6} />
             </Suspense>
